@@ -24,6 +24,8 @@ class MyDetailsOverviewRowPresenter(
 		private val defaultFrameLp = photoFrame?.layoutParams?.let { androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(it) }
 		private val defaultImageLp = binding.mainImage.layoutParams?.let { android.widget.FrameLayout.LayoutParams(it.width, it.height, (it as? android.widget.FrameLayout.LayoutParams)?.gravity ?: android.view.Gravity.TOP or android.view.Gravity.END) }
 		private val defaultTitleLp = binding.fdTitle.layoutParams?.let { androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(it) }
+		private val defaultSummaryLp = binding.fdSummaryText.layoutParams?.let { androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(it) }
+		private val defaultButtonsLp = binding.fdButtonRow.layoutParams?.let { androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(it) }
 
 		init {
 			// KFIN: the rows grid already insets rows 28dp from the screen edge -
@@ -45,10 +47,11 @@ class MyDetailsOverviewRowPresenter(
 			if (isPerson) {
 				titleLp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
 				titleLp.bottomToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				titleLp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				titleLp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
 				titleLp.startToEnd = frameId
 				titleLp.topToTop = frameId
-				titleLp.bottomToBottom = frameId
-				titleLp.verticalBias = 0.5f
+				titleLp.verticalBias = 0f
 				titleLp.marginStart = (10 * density).toInt()
 			} else {
 				defaultTitleLp?.let {
@@ -64,6 +67,102 @@ class MyDetailsOverviewRowPresenter(
 			binding.fdTitle.translationX = 0f
 			binding.fdTitle.translationY = 0f
 			binding.fdTitle.layoutParams = titleLp
+		}
+
+		// KFIN: person pages move the biography right of the photo, directly
+		// under the name, spanning to the right guide
+		private fun layoutPersonSummary(isPerson: Boolean) {
+			val frameId = photoFrame?.id ?: return
+			val lp = binding.fdSummaryText.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+			val density = detailRowView.resources.displayMetrics.density
+			if (isPerson) {
+				lp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				lp.topToBottom = binding.fdTitle.id
+				lp.startToEnd = frameId
+				lp.endToEnd = binding.guideRightEnd.id
+				lp.marginStart = (10 * density).toInt()
+				lp.topMargin = (8 * density).toInt()
+			} else {
+				defaultSummaryLp?.let {
+					lp.startToStart = it.startToStart
+					lp.startToEnd = it.startToEnd
+					lp.endToEnd = it.endToEnd
+					lp.topToBottom = it.topToBottom
+					lp.marginStart = it.marginStart
+					lp.topMargin = it.topMargin
+				}
+			}
+			binding.fdSummaryText.layoutParams = lp
+		}
+
+		// KFIN: person pages hide the info line (it would sit behind the photo)
+		// and anchor the action buttons directly below the photo
+		private fun layoutPersonButtons(isPerson: Boolean) {
+			val frameId = photoFrame?.id ?: return
+			binding.fdMainInfoRow.isVisible = !isPerson
+			val lp = binding.fdButtonRow.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+			val density = detailRowView.resources.displayMetrics.density
+			if (isPerson) {
+				lp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				lp.topToBottom = frameId
+				lp.topMargin = (8 * density).toInt()
+			} else {
+				defaultButtonsLp?.let {
+					lp.endToEnd = it.endToEnd
+					lp.topToBottom = it.topToBottom
+					lp.topMargin = it.topMargin
+				}
+			}
+			binding.fdButtonRow.layoutParams = lp
+		}
+
+		// KFIN: series pages raise the title/meta/description block to the top
+		// edge (5px gap) so more season pills fit on screen
+		private fun layoutSeriesTop(isSeries: Boolean) {
+			val lp = binding.guideTop.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+			val density = detailRowView.resources.displayMetrics.density
+			val want = ((if (isSeries) 78 else 300) * density).toInt()
+			if (lp.guideBegin != want) {
+				lp.guideBegin = want
+				binding.guideTop.layoutParams = lp
+			}
+		}
+
+		// KFIN: series pages put the logo in a fixed slot right of the title,
+		// vertically centered with it; FIT_CENTER scales the logo into the
+		// slot both ways - the same fitting rules as the home carousel
+		private fun layoutSeriesLogo(isSeries: Boolean) {
+			val frameLp = photoFrame?.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams ?: return
+			val imageLp = binding.mainImage.layoutParams as? android.widget.FrameLayout.LayoutParams ?: return
+			val density = detailRowView.resources.displayMetrics.density
+			if (isSeries) {
+				// KFIN: fixed slot (the title view is match-constraints wide,
+				// so anchoring to its end would push the logo off-screen)
+				frameLp.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+				frameLp.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+				frameLp.endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				frameLp.startToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				frameLp.bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.UNSET
+				frameLp.startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+				frameLp.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+				frameLp.marginStart = (420 * density).toInt()
+				frameLp.topMargin = (21 * density).toInt()
+				imageLp.width = (265 * density).toInt()
+				imageLp.height = (70 * density).toInt()
+				imageLp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+				binding.mainImage.maxWidth = imageLp.width
+				binding.mainImage.adjustViewBounds = false
+				binding.mainImage.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+			} else {
+				defaultFrameLp?.let {
+					frameLp.startToEnd = it.startToEnd
+					frameLp.topToTop = it.topToTop
+					frameLp.bottomToBottom = it.bottomToBottom
+					frameLp.topMargin = it.topMargin
+				}
+			}
+			photoFrame?.layoutParams = frameLp
+			binding.mainImage.layoutParams = imageLp
 		}
 
 		private fun layoutPersonPhoto(isPerson: Boolean) {
@@ -146,6 +245,18 @@ class MyDetailsOverviewRowPresenter(
 			}
 			layoutPersonPhoto(row.item.type == BaseItemKind.PERSON)
 			layoutPersonName(row.item.type == BaseItemKind.PERSON)
+			layoutPersonSummary(row.item.type == BaseItemKind.PERSON)
+			layoutPersonButtons(row.item.type == BaseItemKind.PERSON)
+			// KFIN: series AND episode pages share the raised top block and
+			// the fixed logo slot right of the title
+			// KFIN: series, episode and movie pages share the raised top block;
+			// the fixed logo slot right of the title - series and movies
+			// (episode pages drop the logo entirely)
+			val itemType = row.item.type
+			val raisedTop = itemType == BaseItemKind.SERIES || itemType == BaseItemKind.EPISODE || itemType == BaseItemKind.MOVIE
+			layoutSeriesTop(raisedTop)
+			layoutSeriesLogo(itemType == BaseItemKind.SERIES || itemType == BaseItemKind.MOVIE)
+			photoFrame?.isVisible = itemType != BaseItemKind.EPISODE
 
 			binding.fdButtonRow.removeAllViews()
 			// KFIN: let the focus ring draw slightly outside the button bounds

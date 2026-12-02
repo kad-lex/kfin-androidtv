@@ -115,12 +115,15 @@ class MainActivity : FragmentActivity() {
 							val callback = object : FragmentManager.FragmentLifecycleCallbacks() {
 								override fun onFragmentResumed(fm: FragmentManager, fragment: Fragment) {
 									isPlayerShown.value = fragment is CustomPlaybackOverlayFragment || fragment is VideoPlayerFragment
+										|| fragment is org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
 									isDetailsShown.value = fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 										|| fragment is org.jellyfin.androidtv.ui.browsing.CollectionFragment
+										|| (fragment as? org.jellyfin.androidtv.ui.browsing.GenericFolderFragment)?.isSeasonPage() == true
 								}
 
 								override fun onFragmentPaused(fm: FragmentManager, fragment: Fragment) {
-									if (fragment is CustomPlaybackOverlayFragment || fragment is VideoPlayerFragment) {
+									if (fragment is CustomPlaybackOverlayFragment || fragment is VideoPlayerFragment
+										|| fragment is org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment) {
 										isPlayerShown.value = false
 									}
 									if (fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment) {
@@ -138,11 +141,10 @@ class MainActivity : FragmentActivity() {
 							enter = fadeIn(tween(300)),
 							exit = fadeOut(tween(300))
 						) {
-							val statusBarMargin = with(LocalDensity.current) { 20.toDp() }
 							Box(
 								modifier = Modifier
 									.zIndex(1f)
-									.padding(start = 28.dp + with(LocalDensity.current) { 2.5f.toDp() }, top = statusBarMargin + with(LocalDensity.current) { 2.5f.toDp() })
+									.padding(start = 16.dp, top = with(LocalDensity.current) { 5f.toDp() })
 									.onKeyEvent { keyEvent ->
 										if (keyEvent.type == KeyEventType.KeyDown) {
 											when (keyEvent.key) {
@@ -189,15 +191,14 @@ class MainActivity : FragmentActivity() {
 
 
 						// KFIN: clock + profile capsule, top-right, home screen only (hidden on details)
-						val statusBarMarginGlobal = with(LocalDensity.current) { 20.toDp() }
 						if (!isPlayerShown.value && !isDetailsShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED) {
 							Box(
 								modifier = Modifier
 									.align(Alignment.TopEnd)
 									.zIndex(1f)
 									.padding(
-										top = statusBarMarginGlobal + with(LocalDensity.current) { 2.5f.toDp() },
-										end = 28.dp + with(LocalDensity.current) { 2.5f.toDp() }
+										top = with(LocalDensity.current) { 5f.toDp() },
+										end = 28.dp
 									)
 									// KFIN: the profile capsule is one layer with the status bar
 									.onKeyEvent { keyEvent ->

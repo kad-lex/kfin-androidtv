@@ -372,7 +372,10 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         int rowIndex = 0;
         for (BaseRowItem entry : items) {
             if (!seenRowItemIds.add(entry.getItemId())) continue;
-            MutableObjectAdapter<BaseRowItem> single = new MutableObjectAdapter<>(new KfinListItemPresenter());
+            // KFIN: tight pill gaps (2dp extra + 2dp grid spacing), same as
+            // the season page episode list
+            MutableObjectAdapter<BaseRowItem> single = new MutableObjectAdapter<>(
+                    new KfinListItemPresenter(2));
             single.add(entry);
             addRowOrdered(parent, new ListRow(new HeaderItem(rowIndex, ""), single), orderBase + rowIndex);
             rowIndex++;
@@ -389,8 +392,12 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         int index = 1;
         for (int start = 0; start < people.size(); start += 6) {
             int end = Math.min(start + 6, people.size());
-            // KFIN: cast is back to the 6-per-row grid
-            ItemRowAdapter castAdapter = new ItemRowAdapter(people.subList(start, end), requireContext(), new CardPresenter(true, 130), adapter);
+            // KFIN: cast is back to the 6-per-row grid; the first row sits
+            // twice the standard gap below the buttons (2dp base + 12dp extra)
+            CardPresenter castPresenter = index == 1
+                    ? new CardPresenter(true, 130, Utils.convertDpToPixel(requireContext(), 12))
+                    : new CardPresenter(true, 130);
+            ItemRowAdapter castAdapter = new ItemRowAdapter(people.subList(start, end), requireContext(), castPresenter, adapter);
             ListRow castRow = new ListRow(new HeaderItem(index, ""), castAdapter);
             addRowOrdered(adapter, castRow, 400 + index);
             index++;
@@ -728,9 +735,10 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
                 if (mBaseItem.getSeasonId() != null && mBaseItem.getIndexNumber() != null) {
                     // query index is zero-based but episode no is not
-                    // KFIN: empty header - visible header space, no text
+                    // KFIN: season siblings as pill rows going down - same look
+                    // as the season pills on the series page
                     ItemRowAdapter nextAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createNextEpisodesRequest(mBaseItem.getSeasonId(), mBaseItem.getIndexNumber()), 0, false, true, new CardPresenter(true, 120), adapter);
-                    addItemRow(adapter, nextAdapter, 5, "");
+                    addChunkedGridWhenLoaded(nextAdapter, adapter, 1, new CardPresenter(true, 120), 100);
                 }
 
                 // KFIN: guest stars row removed

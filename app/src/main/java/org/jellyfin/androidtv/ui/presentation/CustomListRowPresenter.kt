@@ -11,7 +11,8 @@ open class CustomListRowPresenter @JvmOverloads constructor(
 	private val topPadding: Int? = null
 ) : ListRowPresenter() {
 	init {
-		headerPresenter = CustomRowHeaderPresenter()
+		// KFIN: topPadding marks the tight details/actor pages - no header shift there
+		headerPresenter = CustomRowHeaderPresenter(translateDown = topPadding == null)
 	}
 
 	override fun isUsingDefaultShadow() = false

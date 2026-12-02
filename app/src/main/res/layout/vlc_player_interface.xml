@@ -47,7 +47,7 @@
         android:layout_width="fill_parent"
         android:layout_height="225dp"
         android:layout_gravity="bottom"
-        android:background="@color/black_transparent"
+        android:background="#FF000000"
         android:visibility="gone">
 
         <LinearLayout
@@ -68,7 +68,7 @@
         android:layout_marginTop="53dp"
         android:layout_marginEnd="28dp"
         android:clickable="false"
-        android:visibility="gone">
+        android:visibility="invisible">
 
         <TextView
             android:id="@+id/item_title"
@@ -100,13 +100,15 @@
             tools:text="Subtitle" />
 
         <!-- KFIN: the logo sits under the title, appears with the controls -->
+        <!-- KFIN: fixed logo slot left of the panel - logos scale into it
+             both ways (FIT_CENTER), like the home carousel slot -->
         <org.jellyfin.androidtv.ui.AsyncImageView
             android:id="@+id/item_logo"
-            android:layout_width="wrap_content"
-            android:layout_height="86dp"
+            android:layout_width="115dp"
+            android:layout_height="72dp"
             android:layout_marginTop="8dp"
             android:contentDescription="@null"
-            android:maxWidth="320dp"
+            android:adjustViewBounds="false"
             android:scaleType="fitCenter"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/item_subtitle" />

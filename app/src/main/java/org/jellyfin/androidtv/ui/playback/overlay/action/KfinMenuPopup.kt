@@ -50,8 +50,8 @@ class KfinMenuPopup private constructor(
 			val grid = columns > 1
 			val container = LinearLayout(context).apply {
 				orientation = LinearLayout.VERTICAL
-				// KFIN: 60% glass in the player - mutate so the shared drawable keeps its opacity
-				background = ContextCompat.getDrawable(context, R.drawable.kfin_menu_background)?.mutate()?.apply { alpha = 153 }
+				// KFIN: opaque black in the player
+				background = ContextCompat.getDrawable(context, R.drawable.kfin_menu_background)?.mutate()
 				val pad = dp(8)
 				setPadding(pad, pad, pad, pad)
 			}
@@ -168,10 +168,28 @@ class KfinMenuPopup private constructor(
 				popupHeight = contentHeight
 			}
 
-			val popup = PopupWindow(
+			// KFIN: the content draws at 0.5 scale inside a wrapper sized to the
+			// VISUAL bounds - the window then matches what is on screen and the
+			// system never re-clamps an over-wide window off-center
+			val visualWidth = (container.measuredWidth * 0.5f).toInt()
+			val visualHeight = (popupHeight * 0.5f).toInt()
+			content.scaleX = 0.5f
+			content.scaleY = 0.5f
+			content.pivotX = 0f
+			content.pivotY = 0f
+			val wrapper = android.widget.FrameLayout(context)
+			wrapper.addView(
 				content,
-				ViewGroup.LayoutParams.WRAP_CONTENT,
-				popupHeight,
+				android.widget.FrameLayout.LayoutParams(
+					container.measuredWidth,
+					if (needsScroll) popupHeight else contentHeight
+				)
+			)
+
+			val popup = PopupWindow(
+				wrapper,
+				visualWidth,
+				visualHeight,
 				true
 			).apply {
 				setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -183,24 +201,22 @@ class KfinMenuPopup private constructor(
 			self = holder
 			popup.setOnDismissListener { onDismiss() }
 
-			// KFIN: horizontal center of the SCREEN; bottom edge either at
-			// button center + 50px or floating above the transport panel
-			val anchorLeftOnScreen = IntArray(2).also { anchor.getLocationOnScreen(it) }[0]
+			// KFIN: absolute screen placement - the half-scale host translation
+			// broke the anchor-relative math, so position the window directly
 			val rootWidth = anchor.rootView?.width ?: container.measuredWidth
-			val xoff = rootWidth / 2 - anchorLeftOnScreen - container.measuredWidth / 2
-			val anchorBottomOnScreen = anchorTopOnScreen + anchor.height
-			val yoff = if (abovePanelGap != null) {
+			val x = (rootWidth - visualWidth) / 2
+			val y = if (abovePanelGap != null) {
 				val panelTop = findTransportRowTop(anchor)
 				if (panelTop != null) {
 					// menu bottom = panel top - gap
-					(panelTop - popupHeight - abovePanelGap) - anchorBottomOnScreen
+					panelTop - abovePanelGap - visualHeight
 				} else {
-					-popupHeight - anchor.height / 2 + dp(50)
+					anchorTopOnScreen + anchor.height / 2 + dp(50) - visualHeight
 				}
 			} else {
-				-popupHeight - anchor.height / 2 + dp(50)
+				anchorTopOnScreen + anchor.height / 2 + dp(50) - visualHeight
 			}
-			popup.showAsDropDown(anchor, xoff, yoff)
+			popup.showAtLocation(anchor, android.view.Gravity.TOP or android.view.Gravity.START, x, y)
 
 			// KFIN: simple fade
 			popup.contentView.post {

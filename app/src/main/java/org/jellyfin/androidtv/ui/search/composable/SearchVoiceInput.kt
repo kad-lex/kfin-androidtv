@@ -87,11 +87,11 @@ fun SearchVoiceInput(
 			)
 		}
 
-		// KFIN: status-bar style matte glass, 80%
+		// KFIN: opaque status-bar style - black capsule, white focus fill
 		val glassColors = IconButtonDefaults.colors(
-			containerColor = Color(0xCC0B0D14).copy(alpha = 0.8f),
+			containerColor = Color.Black,
 			contentColor = Color.White,
-			focusedContainerColor = Color(0xD9FFFFFF),
+			focusedContainerColor = Color.White,
 			focusedContentColor = Color(0xE6000000),
 		)
 		val colors = glassColors.let {

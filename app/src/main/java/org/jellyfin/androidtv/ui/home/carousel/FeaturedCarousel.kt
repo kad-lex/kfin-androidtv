@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -285,9 +285,10 @@ private fun CarouselForeground(
 		modifier = modifier.padding(start = 28.dp, top = 22.dp, end = 28.dp, bottom = 25.dp)
 	) {
 		if (item.logoUrl != null) {
-			// KFIN: same slot and sizing as the details/grid/player logo -
-			// 53dp from the top, 28dp from the end, height-bound 86dp.
-			// adjustViewBounds is disabled so the view can never outgrow the box.
+			// KFIN: fixed logo slot - from below the status bar capsules down
+			// to the watch button. FIT_CENTER scales every logo into the frame
+			// both ways (big ones shrink, small ones grow), adjustViewBounds
+			// stays off so the view can never outgrow the box.
 			androidx.compose.ui.viewinterop.AndroidView(
 				factory = { ctx ->
 					org.jellyfin.androidtv.ui.AsyncImageView(ctx).apply {
@@ -297,11 +298,12 @@ private fun CarouselForeground(
 				},
 				update = { view -> view.load(url = item.logoUrl, aspectRatio = 2.5) },
 				modifier = Modifier
-					// KFIN: the logo hovers above the watch button
-					.align(Alignment.BottomStart)
-					.padding(bottom = 92.dp)
-					.height(86.dp)
-					.widthIn(max = 320.dp)
+					// KFIN: 48dp + the box's own 22dp top padding clears the
+					// status bar; the bottom edge stops above the watch button
+					.align(Alignment.TopStart)
+					.padding(top = 48.dp, bottom = 92.dp)
+					.width(235.dp)
+					.fillMaxHeight()
 			)
 		} else {
 			Text(

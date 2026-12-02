@@ -140,13 +140,15 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                         View transportRow = rowRoot.getChildAt(1);
                         android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable();
                         panel.setCornerRadius(dp(parent.getContext(), 24));
-                        panel.setColor(0x99000000); // KFIN: 60% black glass
+                        panel.setColor(0xFF000000); // KFIN: opaque black panel
                         panel.setStroke(dp(parent.getContext(), 1), 0x24FFFFFF);
                         transportRow.setBackground(panel);
                         // KFIN: panel spans nearly the full width so every button fits
+                        // KFIN: +5px visual breathing room on every side
+                        // (10px in view space - the UI renders at 0.5 scale)
                         transportRow.setPadding(
-                                dp(parent.getContext(), 8), dp(parent.getContext(), 8),
-                                dp(parent.getContext(), 8), dp(parent.getContext(), 8));
+                                dp(parent.getContext(), 8) + 10, dp(parent.getContext(), 8) + 10,
+                                dp(parent.getContext(), 8) + 10, dp(parent.getContext(), 8) + 10);
                     }
                     // KFIN: center the primary control bar inside its dock
                     // (the dock is match_parent, so the bar itself needs center gravity)
@@ -173,26 +175,22 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                                 RelativeLayout.LayoutParams tlp = (RelativeLayout.LayoutParams) timeView.getLayoutParams();
                                 tlp.addRule(RelativeLayout.CENTER_VERTICAL);
                                 tlp.topMargin = 0;
+                                // KFIN: nudge the clock cluster 5px (visual) in
+                                // from the panel's right edge - the UI renders
+                                // at 0.5 scale, so 10px in view space
+                                if (timeId == androidx.leanback.R.id.total_time) tlp.setMarginEnd(10);
                                 timeView.setLayoutParams(tlp);
                             }
                         }
                     }
-                    // KFIN: the whole panel sits at the screen's bottom edge,
-                    // 10px up - menus and the logo follow its position
-                    vh.view.post(() -> {
-                        if (rowRoot.getChildCount() < 2) return;
-                        View panel = rowRoot.getChildAt(1);
-                        int[] loc = new int[2];
-                        panel.getLocationOnScreen(loc);
-                        int bottom = loc[1] + panel.getHeight();
-                        int screenH = panel.getResources().getDisplayMetrics().heightPixels;
-                        int delta = screenH - dp(parent.getContext(), 10) - bottom;
-                        if (delta > 0) panel.setY(panel.getY() + delta);
-                    });
+                    // KFIN: panel placement is handled by the overlay fragment
+                    // (the half-scale host floats it at the vertical center) -
+                    // the old stick-to-bottom hack fought that transform and
+                    // pushed the panel out of the clipped area
 
                     // KFIN: progress bar at 60% opacity
                     View progress = vh.view.findViewById(androidx.leanback.R.id.playback_progress);
-                    if (progress != null) progress.setAlpha(0.6f);
+                    if (progress != null) progress.setAlpha(1f);
 
                     // KFIN: detach the time row (current/separator/total) from the
                     // button row and re-insert it directly above the seekbar;
@@ -249,6 +247,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
                                     RelativeLayout.LayoutParams tlp = new RelativeLayout.LayoutParams(
                                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                                     tlp.addRule(RelativeLayout.ALIGN_PARENT_START);
+                                    // KFIN: 5px (visual) in from the panel's left edge
+                                    tlp.setMarginStart(10);
                                     // KFIN: two lines, no overlap - the subtitle
                                     // sits directly below the title
                                     if (titleId == R.id.item_subtitle) {
@@ -388,7 +388,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             if (child instanceof ViewGroup) attachRestyleListeners(root, (ViewGroup) child);
         }
     }
-    private static final int KFIN_BTN_BG = 0x99000000; // KFIN: 60% black
+    private static final int KFIN_BTN_BG = 0xFF000000; // KFIN: opaque black
     private static final int KFIN_BTN_STROKE = 0x24FFFFFF;
     private static final int KFIN_BTN_FOCUS_BG = 0xCCFFFFFF;
 

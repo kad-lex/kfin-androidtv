@@ -113,7 +113,6 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private List<BaseItemDto> mItemsToPlay;
 
     private Animation fadeOut;
-    private Animation slideUp;
     private Animation slideDown;
     private Animation showPopup;
     private Animation hidePopup;
@@ -234,29 +233,77 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
             playbackController.init(new VideoManager(requireActivity(), view, helper), this);
         }
 
+        // KFIN: the whole player UI renders at half scale, each part anchored
+        // to the screen edge it lives on
+        View transportHost = binding.leanbackFragment;
+        transportHost.setPivotX(0f);
+        transportHost.post(() -> transportHost.setPivotY(transportHost.getHeight()));
+        transportHost.setScaleX(0.5f);
+        transportHost.setScaleY(0.5f);
+
+        // KFIN: the logo slot renders at full size (its dp size is the
+        // final visual size) - only the transport host scales
+
+        binding.popupArea.setPivotX(0f);
+        binding.popupArea.post(() -> binding.popupArea.setPivotY(binding.popupArea.getHeight()));
+        binding.popupArea.setScaleX(0.5f);
+        binding.popupArea.setScaleY(0.5f);
+
+        binding.skipOverlay.post(() -> {
+            binding.skipOverlay.setPivotX(binding.skipOverlay.getWidth());
+            binding.skipOverlay.setPivotY(binding.skipOverlay.getHeight());
+        });
+        binding.skipOverlay.setScaleX(0.5f);
+        binding.skipOverlay.setScaleY(0.5f);
+
         // KFIN: keep the logo block just above the transport panel
         binding.getRoot().getViewTreeObserver().addOnGlobalLayoutListener(this::alignTopPanelToTransport);
     }
 
     // KFIN: the top panel (logo) bottoms out 8dp above the transport panel
     private void alignTopPanelToTransport() {
-        if (binding == null || binding.topPanel.getVisibility() != View.VISIBLE) return;
+        if (binding == null) return;
+        // KFIN: the half-scale panel sits horizontally centered, its bottom
+        // edge 100px above the screen bottom
+        View host = binding.leanbackFragment;
         View panel = findTransportPanel(binding.getRoot());
-        if (panel == null || binding.topPanel.getHeight() == 0) return;
+        // KFIN: skip while the controls are hidden - a GONE panel reports
+        // stale locations, the host would jump to a bogus offset and the
+        // next show would visibly slide from there instead of fading in place
+        if (panel != null && panel.isShown() && host.getHeight() > 0 && panel.getHeight() > 0) {
+            int[] ploc = new int[2];
+            panel.getLocationOnScreen(ploc);
+            int[] rloc = new int[2];
+            binding.getRoot().getLocationOnScreen(rloc);
+            float visualW = panel.getWidth() * 0.5f;
+            float visualH = panel.getHeight() * 0.5f;
+            float curCenterX = (ploc[0] - rloc[0]) + visualW / 2f;
+            float curBottom = (ploc[1] - rloc[1]) + visualH;
+            float dx = binding.getRoot().getWidth() / 2f - curCenterX;
+            float dy = (binding.getRoot().getHeight() - 100f) - curBottom;
+            if (Math.abs(dx) > 1f) host.setTranslationX(host.getTranslationX() + dx);
+            if (Math.abs(dy) > 1f) host.setTranslationY(host.getTranslationY() + dy);
+        }
+        if (binding.topPanel.getVisibility() == View.GONE) return;
+        if (panel == null || binding.topPanel.getHeight() == 0 || binding.topPanel.getWidth() == 0) return;
         int[] loc = new int[2];
         panel.getLocationOnScreen(loc);
         int[] rootLoc = new int[2];
         binding.getRoot().getLocationOnScreen(rootLoc);
-        int gap = (int) (8 * getResources().getDisplayMetrics().density);
-        int desiredTop = loc[1] - rootLoc[1] - binding.topPanel.getHeight() - gap;
+        int gap = (int) (10 * getResources().getDisplayMetrics().density);
+        // KFIN: fixed logo slot left of the panel, vertically centered with
+        // it (the panel renders at 0.5 scale, the slot at full size)
+        int panelLeft = loc[0] - rootLoc[0];
+        int panelCenterY = loc[1] - rootLoc[1] + (int) (panel.getHeight() * 0.25f);
+        int desiredLeft = panelLeft - binding.topPanel.getWidth() - gap;
+        int desiredTop = panelCenterY - binding.topPanel.getHeight() / 2;
         if (binding.topPanel.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams flp = (FrameLayout.LayoutParams) binding.topPanel.getLayoutParams();
-            // KFIN: logo block at the bottom-left above the transport panel
             flp.gravity = Gravity.TOP | Gravity.START;
-            flp.leftMargin = (int) (28 * getResources().getDisplayMetrics().density);
             flp.rightMargin = 0;
-            if (flp.topMargin != desiredTop) {
+            if (flp.topMargin != desiredTop || flp.leftMargin != desiredLeft) {
                 flp.topMargin = desiredTop;
+                flp.leftMargin = desiredLeft;
                 binding.topPanel.setLayoutParams(flp);
             }
         }
@@ -293,8 +340,8 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         //pre-load animations
         fadeOut = AnimationUtils.loadAnimation(requireContext(), R.anim.fade_out);
         fadeOut.setAnimationListener(hideAnimationListener);
-        slideDown = AnimationUtils.loadAnimation(requireContext(), R.anim.slide_top_in);
-        slideUp = AnimationUtils.loadAnimation(requireContext(), R.anim.slide_bottom_in);
+        // KFIN: plain fade for the logo block - no slide-ins
+        slideDown = AnimationUtils.loadAnimation(requireContext(), R.anim.fade_in);
         slideDown.setAnimationListener(showAnimationListener);
         setupPopupAnimations();
 
@@ -602,7 +649,8 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 }
 
                 if (mIsVisible && (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE)) {
-                    //back should just hide the panel
+                    // KFIN: first back press hides the panel, the next one
+                    // (panel already hidden) exits the content
                     hide();
                     return true;
                 }
@@ -765,8 +813,15 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         // Already showing!
         if (mIsVisible) return;
 
-        binding.topPanel.startAnimation(slideDown);
         mIsVisible = true;
+        // KFIN: position the logo slot first (post = after the controls are
+        // laid out), only then reveal it with the fade - no first-frame flash
+        // at the stale default position
+        binding.topPanel.post(() -> {
+            alignTopPanelToTransport();
+            binding.topPanel.setVisibility(View.VISIBLE);
+            binding.topPanel.startAnimation(slideDown);
+        });
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
 
@@ -1156,7 +1211,9 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         @Override
         public void onAnimationEnd(Animation animation) {
-            binding.topPanel.setVisibility(View.GONE);
+            // KFIN: INVISIBLE keeps the panel measured so the align pass can
+            // position it before the next show
+            binding.topPanel.setVisibility(View.INVISIBLE);
         }
 
         @Override

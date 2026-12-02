@@ -79,9 +79,12 @@ class CardPresenter @JvmOverloads constructor(
 	// KFIN: only the home "continue watching" row renders resumable movies
 	// as wide 16:9 backdrop cards; everywhere else they stay 2:3 posters
 	val resumeWide: Boolean = false,
+	// KFIN: extra space above the card, px (details page: buttons-to-cast gap)
+	val topPaddingPx: Int = 0,
 ) : Presenter() {
 	constructor(showInfo: Boolean, imageType: ImageType, staticHeight: Int) : this(showInfo, imageType, staticHeight, false)
 	constructor(showInfo: Boolean, staticHeight: Int) : this(showInfo, ImageType.POSTER, staticHeight)
+	constructor(showInfo: Boolean, staticHeight: Int, topPaddingPx: Int) : this(showInfo, ImageType.POSTER, staticHeight, false, false, topPaddingPx)
 	constructor(showInfo: Boolean) : this(showInfo, 150)
 	constructor() : this(true)
 
@@ -96,6 +99,7 @@ class CardPresenter @JvmOverloads constructor(
 			setOnLongClickListener {
 				context.getActivity()?.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU)) ?: false
 			}
+			if (topPaddingPx > 0) setPadding(0, topPaddingPx, 0, 0)
 		}
 
 		return CardViewHolder(view)
@@ -383,7 +387,9 @@ private fun CardViewHolderContent(
 		ItemCard(
 			focused = focused,
 			accentColor = cardAccent,
-			showPlayBubble = item.baseRowType != BaseRowType.Person && item.baseItem?.type != BaseItemKind.SEASON,
+			// KFIN: seasons get the bubble too - the mixed "latest" rows looked
+			// like the selection randomly disappeared on season cards
+			showPlayBubble = item.baseRowType != BaseRowType.Person,
 			// KFIN: the lip only exists where cards have captions (home rows) -
 			// library grids have no captions and no lip
 			image = {

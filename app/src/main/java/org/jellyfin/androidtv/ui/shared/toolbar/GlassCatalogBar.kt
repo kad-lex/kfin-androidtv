@@ -114,11 +114,9 @@ fun GlassCatalogBar(
 			.widthIn(max = 1240.dp + sizeIncrease)
 			.horizontalScroll(rememberScrollState())
 			.clip(barShape)
-			// KFIN: +sizeIncrease on all sides
-			.padding(
-				horizontal = 10.dp + halfSizeIncrease,
-				vertical = 2.dp + halfSizeIncrease
-			)
+			// KFIN: no vertical padding - the pills sit flush with the
+			// 5px top gap, level with the clock/profile capsule
+			.padding(horizontal = 10.dp + halfSizeIncrease)
 			.focusGroup(),
 		horizontalArrangement = Arrangement.spacedBy(2.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -225,6 +223,18 @@ fun GlassIconButton(
 	}
 }
 
+// KFIN: capsule icon by library collection type
+private fun libraryIcon(collectionType: CollectionType?): Int = when (collectionType) {
+	CollectionType.MOVIES -> R.drawable.ic_clapperboard
+	CollectionType.TVSHOWS -> R.drawable.ic_tv
+	CollectionType.MUSIC -> R.drawable.ic_music_album
+	CollectionType.MUSICVIDEOS -> R.drawable.ic_music_album
+	CollectionType.PHOTOS -> R.drawable.ic_photos
+	CollectionType.PLAYLISTS -> R.drawable.ic_mix
+	CollectionType.LIVETV -> R.drawable.ic_tv_guide
+	else -> R.drawable.ic_folder
+}
+
 @Composable
 fun HomeStatusBar() {
 	val userRepository = koinInject<UserRepository>()
@@ -232,35 +242,24 @@ fun HomeStatusBar() {
 	val userViewsRepository = koinInject<UserViewsRepository>()
 	val navigationRepository = koinInject<NavigationRepository>()
 	val itemLauncher = koinInject<ItemLauncher>()
-	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
 
 	val currentUser by remember { userRepository.currentUser.filterNotNull() }.collectAsState(null)
 	val userViews by userViewsRepository.views.collectAsState(initial = emptyList())
 
-	fun openLibrary(collectionType: CollectionType) {
-		val library = userViews.firstOrNull { it.collectionType == collectionType }
-		if (library != null) itemLauncher.launchUserView(library)
-	}
+	// KFIN: one tab per server library - names come from the server as-is
+	val homeFocusRequester = remember { FocusRequester() }
+	val tabRequesters = remember(userViews) { userViews.associate { it.id to FocusRequester() } }
+	var currentTabId by remember { mutableStateOf<java.util.UUID?>(null) }
 
 	// KFIN: rising onto the status bar lands on the home button by default
 	// or on the tab of the library currently on screen
-	val homeFocusRequester = remember { FocusRequester() }
-	val moviesFocusRequester = remember { FocusRequester() }
-	val seriesFocusRequester = remember { FocusRequester() }
-	val boxsetsFocusRequester = remember { FocusRequester() }
-	var currentTabRequester by remember { androidx.compose.runtime.mutableStateOf(homeFocusRequester) }
-
-	fun openLibraryTab(collectionType: CollectionType, requester: FocusRequester) {
-		currentTabRequester = requester
-		openLibrary(collectionType)
-	}
-
 	DisposableEffect(Unit) {
+		fun savedTab() = currentTabId?.let { tabRequesters[it] } ?: homeFocusRequester
 		CatalogBarFocus.setActions(
-			focusSaved = { currentTabRequester.requestFocus() },
+			focusSaved = { runCatching { savedTab().requestFocus() } },
 			focusHome = { homeFocusRequester.requestFocus() }
 		)
-		CatalogBarFocus.setTabAction { currentTabRequester.requestFocus() }
+		CatalogBarFocus.setTabAction { runCatching { savedTab().requestFocus() } }
 		onDispose {
 			CatalogBarFocus.setActions(null, null)
 			CatalogBarFocus.setTabAction(null)
@@ -275,50 +274,22 @@ fun HomeStatusBar() {
 			focusRequester = homeFocusRequester,
 			onClick = { navigationRepository.navigate(Destinations.home, replace = true) }
 		)
-		GlassCatalogTab(
-			title = "Фильмы",
-			icon = ImageVector.vectorResource(R.drawable.ic_clapperboard),
-			selected = false,
-			enabled = userViews.any { it.collectionType == CollectionType.MOVIES },
-			focusRequester = moviesFocusRequester,
-			onClick = { openLibraryTab(CollectionType.MOVIES, moviesFocusRequester) }
-		)
-		GlassCatalogTab(
-			title = "Сериалы",
-			icon = ImageVector.vectorResource(R.drawable.ic_tv),
-			selected = false,
-			enabled = userViews.any { it.collectionType == CollectionType.TVSHOWS },
-			focusRequester = seriesFocusRequester,
-			onClick = { openLibraryTab(CollectionType.TVSHOWS, seriesFocusRequester) }
-		)
-		GlassCatalogTab(
-			title = "Коллекции",
-			icon = ImageVector.vectorResource(R.drawable.ic_folder),
-			selected = false,
-			enabled = userViews.any { it.collectionType == CollectionType.BOXSETS },
-			focusRequester = boxsetsFocusRequester,
-			onClick = { openLibraryTab(CollectionType.BOXSETS, boxsetsFocusRequester) }
-		)
+		userViews.forEach { view ->
+			val requester = tabRequesters[view.id] ?: return@forEach
+			GlassCatalogTab(
+				title = view.name,
+				icon = ImageVector.vectorResource(libraryIcon(view.collectionType)),
+				selected = false,
+				focusRequester = requester,
+				onClick = {
+					currentTabId = view.id
+					itemLauncher.launchUserView(view)
+				}
+			)
+		}
 		Spacer(Modifier.width(4.dp))
 
-		GlassIconButton(
-			icon = ImageVector.vectorResource(R.drawable.ic_search),
-			contentDescription = stringResource(R.string.lbl_search),
-			onClick = { navigationRepository.navigate(Destinations.search()) }
-		)
-		GlassIconButton(
-			icon = ImageVector.vectorResource(R.drawable.ic_settings),
-			contentDescription = stringResource(R.string.lbl_settings),
-			modifier = Modifier.onGloballyPositioned { coordinates ->
-				// KFIN: the settings panel opens on this button's axis, 20px below the bar
-				val bounds = coordinates.boundsInWindow()
-				CatalogBarFocus.settingsButtonCenterX = bounds.center.x
-				CatalogBarFocus.settingsButtonBottomY = bounds.bottom
-			},
-			onClick = { settingsViewModel.show() }
-		)
-
-		// KFIN: clock removed from the bar
+		// KFIN: search lives left of the clock, settings right of the profile
 
 		// Screen-specific tools (e.g. library sort/filter buttons)
 		CatalogBarTools.content.value?.invoke(this)
@@ -384,6 +355,9 @@ fun ProfileClockCapsule() {
 	val userRepository = koinInject<UserRepository>()
 	val activity = LocalActivity.current
 
+	val navigationRepository = koinInject<NavigationRepository>()
+	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
+
 	val currentUser by remember { userRepository.currentUser.filterNotNull() }.collectAsState(null)
 	val userImage = remember(currentUser) { currentUser?.primaryImage?.getUrl(api, maxWidth = 256) }
 	var isProfileFocused by remember { mutableStateOf(false) }
@@ -407,6 +381,12 @@ fun ProfileClockCapsule() {
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(10.dp)
 	) {
+		CapsuleIconButton(
+			icon = ImageVector.vectorResource(R.drawable.ic_search),
+			contentDescription = stringResource(R.string.lbl_search),
+			onClick = { navigationRepository.navigate(Destinations.search()) }
+		)
+
 		// KFIN: system font, colored against the backdrop
 		Text(
 			text = time,
@@ -439,5 +419,51 @@ fun ProfileClockCapsule() {
 					.clip(IconButtonDefaults.Shape)
 			)
 		}
+
+		CapsuleIconButton(
+			icon = ImageVector.vectorResource(R.drawable.ic_settings),
+			contentDescription = stringResource(R.string.lbl_settings),
+			modifier = Modifier.onGloballyPositioned { coordinates ->
+				// KFIN: the settings panel opens on this button's axis, 20px below the bar
+				val bounds = coordinates.boundsInWindow()
+				CatalogBarFocus.settingsButtonCenterX = bounds.center.x
+				CatalogBarFocus.settingsButtonBottomY = bounds.bottom
+			},
+			onClick = { settingsViewModel.show() }
+		)
+	}
+}
+
+// KFIN: compact icon button living inside the clock/profile capsule
+@Composable
+private fun CapsuleIconButton(
+	icon: ImageVector,
+	contentDescription: String,
+	modifier: Modifier = Modifier,
+	onClick: () -> Unit,
+) {
+	val (base, fill, onFill) = barColors()
+	val shape = RoundedCornerShape(40.dp)
+	var isFocused by remember { mutableStateOf(false) }
+
+	Box(
+		modifier = modifier
+			.size(24.dp)
+			.clip(shape)
+			.then(if (isFocused) Modifier.background(fill, shape) else Modifier)
+			.then(if (isFocused) Modifier.border(2.dp, fill, shape) else Modifier)
+			.onFocusChanged { focusState ->
+				isFocused = focusState.hasFocus
+				if (focusState.hasFocus) HomeFocusCoordinator.setRowsFocused(false)
+			}
+			.clickable(onClick = onClick),
+		contentAlignment = Alignment.Center
+	) {
+		KfinShadowIcon(
+			imageVector = icon,
+			contentDescription = contentDescription,
+			tint = if (isFocused) onFill else base,
+			modifier = Modifier.size(14.dp)
+		)
 	}
 }

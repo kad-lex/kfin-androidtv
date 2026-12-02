@@ -153,6 +153,9 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
                     .findFragmentById(R.id.rowsFragment);
         }
 
+        if (mRowsFragment instanceof AutoFocusRowsFragment) {
+            ((AutoFocusRowsFragment) mRowsFragment).setPillMode(hasPillRows);
+        }
         mRowsFragment.setAdapter(mRowsAdapter);
 
         // KFIN: no top edge fade - the first row's header must stay fully visible
@@ -177,6 +180,10 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
         mClickedListener.removeListeners();
         mSelectedListener.removeListeners();
     }
+
+    // KFIN: whether this page renders pill rows - reapplied to the rows
+    // fragment on every view (re)creation
+    protected boolean hasPillRows = false;
 
     protected void setupQueries(RowLoader rowLoader) {
         rowLoader.loadRows(mRows);
@@ -246,13 +253,24 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
     }
 
     public void loadRows(List<BrowseRowDef> rows) {
-        mRowsAdapter = new MutableObjectAdapter<Row>(new PositionableListRowPresenter());
+        // KFIN: pill pages (season episodes) use the tight details-page row
+        // styling - the stock presenter keeps ~20dp of leanback grid padding
+        // per row, which doubles the visible gap between pills
+        boolean anyPillRows = false;
+        for (BrowseRowDef def : rows) {
+            if (usePillRows(def)) { anyPillRows = true; break; }
+        }
+        hasPillRows = anyPillRows;
+        mRowsAdapter = new MutableObjectAdapter<Row>(anyPillRows
+                ? new PositionableListRowPresenter(org.jellyfin.androidtv.util.Utils.convertDpToPixel(requireContext(), 2))
+                : new PositionableListRowPresenter());
         mCardPresenter = new CardPresenter(false, 140);
         ClassPresenterSelector ps = new ClassPresenterSelector();
         ps.addClassPresenter(GridButtonBaseRowItem.class, new GridButtonPresenter(155, 140));
         ps.addClassPresenter(BaseRowItem.class, mCardPresenter);
 
         for (BrowseRowDef def : rows) {
+            int pillInsertBase = mRowsAdapter.size();
             HeaderItem header = new HeaderItem(def.getHeaderText());
             ItemRowAdapter rowAdapter;
             switch (def.getQueryType()) {
@@ -296,6 +314,13 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
             rowAdapter.setReRetrieveTriggers(def.getChangeTriggers());
 
+            // KFIN: season pages explode the episodes row into full-width
+            // pills (one ListRow per episode, KfinListItemPresenter)
+            if (usePillRows(def)) {
+                addPillRowsWhenLoaded(rowAdapter, mRowsAdapter, pillInsertBase);
+                continue;
+            }
+
             ListRow row = new ListRow(header, rowAdapter);
             mRowsAdapter.add(row);
             rowAdapter.setRow(row);
@@ -305,6 +330,53 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
         addAdditionalRows(mRowsAdapter);
 
         if (mRowsFragment != null) mRowsFragment.setAdapter(mRowsAdapter);
+    }
+
+    // KFIN: override to render a def's items as vertical pill rows
+    protected boolean usePillRows(BrowseRowDef def) {
+        return false;
+    }
+
+    private void addPillRowsWhenLoaded(ItemRowAdapter source, MutableObjectAdapter<Row> parent, int insertBase) {
+        source.Retrieve();
+        pollPillRows(source, parent, insertBase, 0);
+    }
+
+    private void pollPillRows(ItemRowAdapter source, MutableObjectAdapter<Row> parent, int insertBase, int attempts) {
+        if (!isAdded() || attempts > 50) return;
+        if (source.size() == 0) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    () -> pollPillRows(source, parent, insertBase, attempts + 1), 200);
+            return;
+        }
+        int i = 0;
+        for (int idx = 0; idx < source.size(); idx++) {
+            Object entry = source.get(idx);
+            if (!(entry instanceof org.jellyfin.androidtv.ui.itemhandling.BaseRowItem)) continue;
+            MutableObjectAdapter<org.jellyfin.androidtv.ui.itemhandling.BaseRowItem> single =
+                    new MutableObjectAdapter<>(new org.jellyfin.androidtv.ui.presentation.KfinListItemPresenter(2));
+            single.add((org.jellyfin.androidtv.ui.itemhandling.BaseRowItem) entry);
+            parent.add(insertBase + i, new ListRow(new HeaderItem(i, ""), single));
+            i++;
+        }
+        // KFIN: pills insert ABOVE the currently selected card row, so the
+        // grid auto-scrolls past them to keep the selection visible - jump
+        // the selection back to the first pill row
+        if (mRowsFragment != null && i > 0) {
+            mRowsFragment.setAdapter(parent);
+            androidx.leanback.widget.VerticalGridView vgv = mRowsFragment.getVerticalGridView();
+            if (vgv != null) {
+                vgv.setSelectedPosition(0);
+                // KFIN: same tight row spacing as the season pills on the
+                // series page (stock leanback spacing is much larger)
+                vgv.setVerticalSpacing(org.jellyfin.androidtv.util.Utils.convertDpToPixel(requireContext(), 2));
+                // KFIN: the list starts right under the description - no
+                // invisible stock padding above the first pill; the 28dp left
+                // padding aligns the pills with the title/description text
+                vgv.setPadding(org.jellyfin.androidtv.util.Utils.convertDpToPixel(requireContext(), 28),
+                        0, vgv.getPaddingRight(), vgv.getPaddingBottom());
+            }
+        }
     }
 
     protected void addAdditionalRows(MutableObjectAdapter<Row> rowAdapter) {

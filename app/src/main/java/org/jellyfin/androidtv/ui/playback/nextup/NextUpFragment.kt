@@ -99,18 +99,7 @@ fun NextUpScreen(
 	Box {
 		AppBackground()
 
-		// Logo
-		item?.logo?.let { logo ->
-			AsyncImage(
-				modifier = Modifier
-					.align(Alignment.TopStart)
-					.overscan()
-					.height(75.dp),
-				url = logo.getUrl(api, maxWidth = 640),
-				blurHash = logo.blurHash,
-				aspectRatio = logo.aspectRatio ?: 1f,
-			)
-		}
+		// KFIN: no logo on the next-up screen
 
 		// Overlay
 		NextUpOverlay(
@@ -171,17 +160,19 @@ fun NextUpOverlay(
 					.align(Alignment.CenterVertically)
 					.height(145.dp)
 					.aspectRatio(thumbnail.aspectRatio ?: 1f)
-					.clip(JellyfinTheme.shapes.extraSmall),
+					// KFIN: rounded preview corners, same as the pills
+					.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
 				url = thumbnail.getUrl(api, maxWidth = 1280),
 				blurHash = thumbnail.blurHash,
 				aspectRatio = thumbnail.aspectRatio ?: 1f,
+				// KFIN: CENTER_CROP fills the view bounds so the rounded clip
+				// actually cuts the image corners (FIT_CENTER letterboxes)
+				scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
 			)
 		}
 
-		Spacer(
-			Modifier
-				.weight(1f)
-		)
+		// KFIN: the text block sits directly right of the preview (16dp gap
+		// from the row's spacedBy) instead of being pushed to the far edge
 
 		Column(
 			modifier = Modifier

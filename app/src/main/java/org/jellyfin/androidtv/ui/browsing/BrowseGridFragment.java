@@ -638,21 +638,24 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mCardsScreenEst = numRows * cardsCol;
             mCardsScreenStride = numRows;
         } else if (numCols > 0) {
-            // KFIN: grid spans edge to edge; reserve 10% of the width for the
-            // gaps up-front so the fixed-width cards plus the gaps always fit
-            // exactly (Leanback scrolls the grid horizontally otherwise)
-            int gapDp = (int) Math.round((mGridWidth * 0.10) / Math.max(numCols - 1, 1));
-            double usableCardSpace = mGridWidth - (gapDp * (numCols - 1));
+            // KFIN: grid keeps the common 28dp content edge on both sides;
+            // reserve 10% of the usable width for the gaps up-front so the
+            // fixed-width cards plus the gaps always fit exactly (Leanback
+            // scrolls the grid horizontally otherwise)
+            int gridPadding = 28;
+            int usableWidth = mGridWidth - gridPadding * 2;
+            int gapDp = (int) Math.round((usableWidth * 0.10) / Math.max(numCols - 1, 1));
+            double usableCardSpace = usableWidth - (gapDp * (numCols - 1));
             double cardWidth = usableCardSpace / numCols;
 
             cardHeightInt = (int) Math.round(getCardHeightBy(cardWidth, mImageType, mFolder));
             int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
 
             // KFIN: all reserved space goes into the gaps between cards
-            int totalGapSpace = Math.max(mGridWidth - (cardWidthInt * numCols), 0);
+            int totalGapSpace = Math.max(usableWidth - (cardWidthInt * numCols), 0);
             int gap = totalGapSpace / Math.max(numCols - 1, 1);
             spacingHorizontalInt = gap;
-            paddingLeftInt = 0; // grid starts at the screen edge
+            paddingLeftInt = gridPadding; // grid respects the common content edge
 
             int sumSize = (cardWidthInt * numCols) + (spacingHorizontalInt * (numCols - 1)) + (paddingLeftInt * 2);
             if (Math.abs(sumSize - mGridWidth) > numCols + 2) {

@@ -21,30 +21,46 @@ object PopupMenuStyler {
 	private const val TEXT_NORMAL = 0xD9FFFFFF.toInt()
 
 	fun style(popup: PopupMenu, backgroundRes: Int = R.drawable.kfin_popup_background) {
-		val helperField = PopupMenu::class.java.getDeclaredField("mPopup")
-		helperField.isAccessible = true
-		val helper = helperField.get(popup)
-		val listView = helper.javaClass.getMethod("getListView").invoke(helper) as? ListView
-			?: return
+		// KFIN: reflection into AppCompat internals - degrade to the default
+		// look instead of crashing if an obfuscated build ever breaks it
+		val listView = runCatching {
+			val helperField = PopupMenu::class.java.getDeclaredField("mPopup")
+			helperField.isAccessible = true
+			val helper = helperField.get(popup)
+			helper.javaClass.getMethod("getListView").invoke(helper) as? ListView
+		}.getOrNull() ?: return
 		listView.post {
 
 			// selection fill follows the row bounds (rows get margins below)
 			listView.selector = ContextCompat.getDrawable(listView.context, R.drawable.kfin_popup_item_selector)
 
-			// shrink rows so the selector pill matches the visible item shape
+			// shrink rows so the selector pill matches the visible item shape;
+			// KFIN: rows can be laid out after this post runs, so re-apply the
+			// margins on every layout pass - otherwise the raw system-width
+			// highlight peeks out on late rows
 			val density = listView.resources.displayMetrics.density
 			val hMargin = (10 * density).toInt()
 			val vMargin = (3 * density).toInt()
-			for (i in 0 until listView.childCount) {
-				val row = listView.getChildAt(i)
-				val lp = row.layoutParams
-				if (lp is ViewGroup.MarginLayoutParams) {
-					lp.leftMargin = hMargin
-					lp.rightMargin = hMargin
-					lp.topMargin = vMargin
-					lp.bottomMargin = vMargin
-					row.layoutParams = lp
+			fun applyRowMargins() {
+				for (i in 0 until listView.childCount) {
+					val row = listView.getChildAt(i)
+					val lp = row.layoutParams
+					if (lp is ViewGroup.MarginLayoutParams &&
+						(lp.leftMargin != hMargin || lp.rightMargin != hMargin ||
+							lp.topMargin != vMargin || lp.bottomMargin != vMargin)
+					) {
+						lp.leftMargin = hMargin
+						lp.rightMargin = hMargin
+						lp.topMargin = vMargin
+						lp.bottomMargin = vMargin
+						row.layoutParams = lp
+					}
 				}
+			}
+			applyRowMargins()
+			listView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+				applyRowMargins()
+				for (i in 0 until listView.childCount) tintChecks(listView.getChildAt(i))
 			}
 
 			// KFIN: status-bar style glass capsule behind the menu; the popup
@@ -58,9 +74,12 @@ object PopupMenuStyler {
 			// default grey shadowed plate can never peek out around our glass
 			val transparent = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
 			runCatching {
-				val helperField = helper.javaClass.getDeclaredField("mPopup")
+				val popupHelperField = PopupMenu::class.java.getDeclaredField("mPopup")
+				popupHelperField.isAccessible = true
+				val popupHelper = popupHelperField.get(popup)
+				val helperField = popupHelper.javaClass.getDeclaredField("mPopup")
 				helperField.isAccessible = true
-				val menuPopupWindow = helperField.get(helper)
+				val menuPopupWindow = helperField.get(popupHelper)
 				menuPopupWindow.javaClass.getMethod(
 					"setBackgroundDrawable",
 					android.graphics.drawable.Drawable::class.java

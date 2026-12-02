@@ -21,6 +21,10 @@ import kotlin.Lazy;
 import timber.log.Timber;
 
 public class LeanbackOverlayFragment extends PlaybackSupportFragment {
+    // KFIN: fade only on real visibility transitions - leanback re-calls
+    // show/hide on every internal event and the animation would restart
+    private boolean controlsVisible = false;
+
     private CustomPlaybackTransportControlGlue playerGlue;
     private VideoPlayerAdapter playerAdapter;
     private boolean shouldShowOverlay = true;
@@ -51,6 +55,9 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        // KFIN: no dark mask over the video behind the controls
+        setBackgroundType(BG_NONE);
+
         super.hideControlsOverlay(false);
     }
 
@@ -62,14 +69,35 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     @Override
     public void showControlsOverlay(boolean runAnimation) {
         if (shouldShowOverlay) {
-            super.showControlsOverlay(runAnimation);
+            // KFIN: plain fade-in instead of the stock slide animation -
+            // only on the actual hidden -> visible transition
+            super.showControlsOverlay(false);
+            android.view.View v = getView();
+            if (v != null && !controlsVisible) {
+                v.animate().cancel();
+                v.setAlpha(0f);
+                v.animate().alpha(1f).setDuration(150).start();
+            }
+            controlsVisible = true;
             playerAdapter.getMasterOverlayFragment().show();
         }
     }
 
     @Override
     public void hideControlsOverlay(boolean runAnimation) {
-        super.hideControlsOverlay(runAnimation);
+        // KFIN: plain fade-out instead of the stock slide animation -
+        // only on the actual visible -> hidden transition
+        android.view.View v = getView();
+        if (v != null && controlsVisible) {
+            v.animate().cancel();
+            v.animate().alpha(0f).setDuration(150).withEndAction(() -> {
+                super.hideControlsOverlay(false);
+                v.setAlpha(1f);
+            }).start();
+        } else if (!controlsVisible) {
+            super.hideControlsOverlay(false);
+        }
+        controlsVisible = false;
         playerAdapter.getMasterOverlayFragment().hide();
     }
 

@@ -10,6 +10,27 @@ import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 
 class GenericFolderFragment : EnhancedBrowseFragment() {
+	// KFIN: the season page's main episodes row renders as pill rows
+	private var episodesDef: BrowseRowDef? = null
+
+	override fun usePillRows(def: BrowseRowDef): Boolean = def === episodesDef
+
+	// KFIN: season pages hide the status bar - MainActivity checks this
+	fun isSeasonPage(): Boolean = mFolder.type == BaseItemKind.SEASON
+
+	override fun onViewCreated(view: android.view.View, savedInstanceState: android.os.Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		if (mFolder.type == BaseItemKind.SEASON) {
+			// KFIN: no status bar on season pages - the title rises to the
+			// top edge with a 5px gap
+			val title = view.findViewById<android.view.View>(R.id.title)
+			(title.layoutParams as? android.widget.RelativeLayout.LayoutParams)?.let {
+				it.topMargin = 5
+				title.layoutParams = it
+			}
+		}
+	}
+
 	companion object {
 		private val showSpecialViewTypes = setOf(
 			BaseItemKind.COLLECTION_FOLDER,
@@ -61,29 +82,12 @@ class GenericFolderFragment : EnhancedBrowseFragment() {
 			else -> getString(R.string.lbl_by_name)
 		}
 
-		mRows.add(BrowseRowDef(header, byName, 100))
+		val episodes = BrowseRowDef(header, byName, 100)
+		episodesDef = episodes
+		mRows.add(episodes)
 
-		if (mFolder.type == BaseItemKind.SEASON) {
-			val specials = GetSpecialsRequest(mFolder.id)
-			mRows.add(BrowseRowDef(getString(R.string.lbl_specials), specials))
-
-			val seriesId = mFolder.seriesId ?: mFolder.parentId
-			if (seriesId != null) {
-				val otherSeasons = GetItemsRequest(
-					fields = ItemRepository.itemFields,
-					parentId = seriesId,
-					includeItemTypes = setOf(BaseItemKind.SEASON),
-					excludeItemIds = setOf(mFolder.id),
-				)
-				mRows.add(BrowseRowDef(getString(R.string.lbl_seasons), otherSeasons, 100))
-
-				val series = GetItemsRequest(
-					fields = ItemRepository.itemFields,
-					ids = setOf(seriesId),
-				)
-				mRows.add(BrowseRowDef(getString(R.string.lbl_series), series, 100))
-			}
-		}
+		// KFIN: a season page shows ONLY the vertical episode pill list -
+		// no specials, no seasons, no series rows
 
 		rowLoader.loadRows(mRows)
 	}

@@ -49,7 +49,7 @@ fun SkipOverlayComposable(
 			Row(
 				modifier = Modifier
 					.clip(RoundedCornerShape(6.dp))
-					.background(colorResource(R.color.popup_menu_background).copy(alpha = 0.6f))
+					.background(colorResource(R.color.popup_menu_background))
 					.padding(10.dp),
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				verticalAlignment = Alignment.CenterVertically,
