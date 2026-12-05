@@ -696,4 +696,13 @@
     <!-- KFIN: about screen - update button -->
     <string name="kfin_update_link">Проверить обновления</string>
     <string name="kfin_update_no_browser">На устройстве нет браузера для открытия ссылки</string>
+	<string name="kfin_home_tab_home">Дом</string>
+	<string name="kfin_home_tab_music">Музыка</string>
+	<string name="kfin_home_latest_movies">Недавно добавленные фильмы</string>
+	<string name="kfin_home_details">Подробнее</string>
+	<string name="kfin_home_show_all">Смотреть все ›</string>
+	<string name="kfin_home_type_movie">Фильм</string>
+	<string name="kfin_home_watched_format">Просмотрено %1$d%% (%2$s / %3$s)</string>
+	<string name="kfin_home_remaining_format">Осталось %1$s</string>
+	<string name="kfin_library_recent">Недавно добавленные</string>
 </resources>

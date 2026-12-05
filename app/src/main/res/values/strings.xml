@@ -706,4 +706,13 @@
     <!-- KFIN: about screen - update button -->
     <string name="kfin_update_link">Check for updates</string>
     <string name="kfin_update_no_browser">No browser on this device to open the link</string>
+	<string name="kfin_home_tab_home">Home</string>
+	<string name="kfin_home_tab_music">Music</string>
+	<string name="kfin_home_latest_movies">Recently added movies</string>
+	<string name="kfin_home_details">Details</string>
+	<string name="kfin_home_show_all">Show all ›</string>
+	<string name="kfin_home_type_movie">Movie</string>
+	<string name="kfin_home_watched_format">Watched %1$d%% (%2$s / %3$s)</string>
+	<string name="kfin_home_remaining_format">%1$s left</string>
+	<string name="kfin_library_recent">Recently added</string>
 </resources>

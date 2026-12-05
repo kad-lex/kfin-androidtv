@@ -111,11 +111,15 @@ class MainActivity : FragmentActivity() {
 						val isPlayerShown = remember { mutableStateOf(false) }
 						// KFIN: the details page manages its own navigation - no status bar
 						val isDetailsShown = remember { mutableStateOf(false) }
+					// KFIN: the new Compose home has its own header - the old bar hides
+					val isNewHomeShown = remember { mutableStateOf(false) }
 						DisposableEffect(Unit) {
 							val callback = object : FragmentManager.FragmentLifecycleCallbacks() {
 								override fun onFragmentResumed(fm: FragmentManager, fragment: Fragment) {
 									isPlayerShown.value = fragment is CustomPlaybackOverlayFragment || fragment is VideoPlayerFragment
 										|| fragment is org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
+									isNewHomeShown.value = fragment is org.jellyfin.androidtv.ui.home.HomeFragment
+						|| fragment is org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment
 									isDetailsShown.value = fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 										|| fragment is org.jellyfin.androidtv.ui.browsing.CollectionFragment
 										|| (fragment as? org.jellyfin.androidtv.ui.browsing.GenericFolderFragment)?.isSeasonPage() == true
@@ -125,6 +129,10 @@ class MainActivity : FragmentActivity() {
 									if (fragment is CustomPlaybackOverlayFragment || fragment is VideoPlayerFragment
 										|| fragment is org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment) {
 										isPlayerShown.value = false
+									}
+									if (fragment is org.jellyfin.androidtv.ui.home.HomeFragment
+										|| fragment is org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment) {
+										isNewHomeShown.value = false
 									}
 									if (fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment) {
 										org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.returnFromDetails = true
@@ -136,7 +144,7 @@ class MainActivity : FragmentActivity() {
 							onDispose { supportFragmentManager.unregisterFragmentLifecycleCallbacks(callback) }
 						}
 						AnimatedVisibility(
-							visible = !isPlayerShown.value && !isDetailsShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED,
+							visible = !isPlayerShown.value && !isDetailsShown.value && !isNewHomeShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED,
 							modifier = Modifier.align(Alignment.TopStart),
 							enter = fadeIn(tween(300)),
 							exit = fadeOut(tween(300))
@@ -178,7 +186,7 @@ class MainActivity : FragmentActivity() {
 									if (!autoFocusedHome) {
 										autoFocusedHome = true
 										kotlinx.coroutines.delay(600)
-										if (supportFragmentManager.backStackEntryCount == 0 && !org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.skipHomeAutofocusOnce) {
+										if (supportFragmentManager.backStackEntryCount == 0 && !org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.skipHomeAutofocusOnce && !isNewHomeShown.value) {
 											org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.focusHome()
 										} else {
 										org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.skipHomeAutofocusOnce = false
@@ -191,7 +199,7 @@ class MainActivity : FragmentActivity() {
 
 
 						// KFIN: clock + profile capsule, top-right, home screen only (hidden on details)
-						if (!isPlayerShown.value && !isDetailsShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED) {
+						if (!isPlayerShown.value && !isDetailsShown.value && !isNewHomeShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED) {
 							Box(
 								modifier = Modifier
 									.align(Alignment.TopEnd)

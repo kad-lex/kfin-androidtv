@@ -78,6 +78,11 @@ object Destinations {
 		putString(Extras.Folder, Json.encodeToString(item))
 	}
 
+	// KFIN: Compose library page (movies / series)
+	fun kfinLibrary(item: BaseItemDto) = fragmentDestination<org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment> {
+		putString(Extras.Folder, Json.encodeToString(item))
+	}
+
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryByGenres(item: BaseItemDto, includeType: String) =
 		fragmentDestination<ByGenreFragment> {

@@ -33,10 +33,10 @@
 
         <!-- Progress Bar -->
         <item name="progressBackground">@color/grey_transparent</item>
-        <item name="progressPrimary">@color/kfin_red</item>
+        <item name="progressPrimary">@color/kfin_accent</item>
         <!-- KFIN: leanback playback overlay progress (the second/HDR player UI) -->
-        <item name="playbackProgressPrimaryColor">@color/kfin_red</item>
-        <item name="playbackProgressSecondaryColor">@color/kfin_red</item>
+        <item name="playbackProgressPrimaryColor">@color/kfin_accent</item>
+        <item name="playbackProgressSecondaryColor">@color/kfin_accent</item>
         <item name="progressSecondary">@color/jellyfin_purple</item>
 
         <!-- Custom Styles for Elements -->

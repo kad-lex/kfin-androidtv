@@ -106,7 +106,15 @@ class AsyncImageView @JvmOverloads constructor(
 				}.build()
 			}
 
-			imageLoader.enqueue(request).job.await()
+			// KFIN: retry transient failures (server restart hiccups, resize
+			// timeouts) - a failed load was never retried and the card stayed dark
+			var result = imageLoader.enqueue(request).job.await()
+			var attempts = 0
+			while (result is coil3.request.ErrorResult && attempts < 2) {
+				attempts++
+				kotlinx.coroutines.delay(1500)
+				result = imageLoader.enqueue(request).job.await()
+			}
 		}
 	}
 }

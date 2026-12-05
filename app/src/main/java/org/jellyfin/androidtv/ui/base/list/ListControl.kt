@@ -8,12 +8,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -71,18 +73,18 @@ fun ListControl(
 			.fillMaxWidth()
 			// KFIN: item height matches the watch button
 			.padding(vertical = 6.dp)
-			.then(
-				// KFIN: selection is a colour fill only - no outline; the corner
-				// radius matches the old outer ring so nothing sticks out
-				if (active && colors.focusedContainerColor == Color.Transparent) Modifier
-					.background(Color.White, RoundedCornerShape(22.dp))
-				else Modifier
-			)
 			.background(backgroundColor, controlShape)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {
-		// KFIN: dark heading on the white selection pill
-		val headingColor = if (active && colors.focusedContainerColor == Color.Transparent) Color(0xE6000000) else JellyfinTheme.colorScheme.listHeadline
+		// KFIN: selection is a 2dp purple outline (same as the home strip)
+		if (active) {
+			Box(
+				modifier = Modifier
+					.matchParentSize()
+					.border(2.dp, Color(0xFF8B5CF6), controlShape)
+			)
+		}
+		val headingColor = JellyfinTheme.colorScheme.listHeadline
 		// KFIN: icons follow the text colour so they stay visible on the white fill
 		org.jellyfin.androidtv.ui.base.ProvideTextStyle(
 			value = org.jellyfin.androidtv.ui.base.LocalTextStyle.current.copy(color = headingColor)

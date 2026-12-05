@@ -1,6 +1,8 @@
 <resources>
     <!-- Base Colors -->
     <color name="kfin_red">#FF0033</color>
+    <!-- KFIN: the app accent (purple) - player progress, focused fills -->
+    <color name="kfin_accent">#8B5CF6</color>
     <color name="jellyfin_blue">#00a4dc</color>
     <color name="jellyfin_purple">#aa5cc3</color>
     <color name="midnight_blue">#031A6B</color>
