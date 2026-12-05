@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.base
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -109,6 +112,40 @@ fun Seekbar(
 
 	Box(
 		modifier = modifier
+			// KFIN: pointer support - tap jumps to the position, dragging the
+			// knob scrubs and seeks once on release (same pending-seek flow as
+			// the D-pad scrubbing)
+			.pointerInput(enabled) {
+				if (!enabled) return@pointerInput
+				detectTapGestures { offset ->
+					val target = (offset.x / size.width).coerceIn(0f, 1f)
+					onScrubbing?.invoke(true)
+					progressOverride = target
+					onSeek?.invoke(target)
+					onScrubbing?.invoke(false)
+				}
+			}
+			.pointerInput(enabled) {
+				if (!enabled) return@pointerInput
+				detectDragGestures(
+					onDragStart = { offset ->
+						onScrubbing?.invoke(true)
+						progressOverride = (offset.x / size.width).coerceIn(0f, 1f)
+					},
+					onDrag = { change, _ ->
+						change.consume()
+						progressOverride = (change.position.x / size.width).coerceIn(0f, 1f)
+					},
+					onDragEnd = {
+						progressOverride?.let { onSeek?.invoke(it) }
+						onScrubbing?.invoke(false)
+					},
+					onDragCancel = {
+						progressOverride = null
+						onScrubbing?.invoke(false)
+					},
+				)
+			}
 			.onKeyEvent {
 				if (!enabled) return@onKeyEvent false
 
@@ -137,7 +174,11 @@ fun Seekbar(
 				if (isScrubbing && isKeyUp && onScrubbing != null) {
 					scrubCancelJob?.cancel()
 					scrubCancelJob = coroutineScope.launch {
-						delay(300.milliseconds)
+						// KFIN: keep the override long enough for the polled
+						// position to catch up with the seek - with 300ms rapid
+						// presses chained off the stale pre-seek position and
+						// only the first one landed
+						delay(1200.milliseconds)
 						onScrubbing(false)
 						progressOverride = null
 					}

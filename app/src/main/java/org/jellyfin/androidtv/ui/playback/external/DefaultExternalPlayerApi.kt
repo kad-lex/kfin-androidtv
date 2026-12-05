@@ -28,6 +28,9 @@ class DefaultExternalPlayerApi : ExternalPlayerApi {
 
 	override fun parseResult(result: ActivityResult): ExternalPlayResult = when (result.resultCode) {
 		RESULT_CODE_OK -> ExternalPlayResult.Success()
+		// KFIN: players like the Dune shell exit with RESULT_CANCELED on a
+		// normal exit - that is a position-less success, not a failure
+		Activity.RESULT_CANCELED -> ExternalPlayResult.Success(position = null, completed = null)
 		else -> ExternalPlayResult.Failed
 	}
 }

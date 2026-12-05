@@ -703,7 +703,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     }
                 }, videoStartDelay);
             } else {
-                mVideoManager.start();
+                // KFIN: guard against a race - endPlayback() may null the video
+                // manager while the media segments request is still in flight
+                if (mVideoManager != null) {
+                    mVideoManager.start();
+                }
             }
 
             dataRefreshService.getValue().setLastPlayedItem(item);

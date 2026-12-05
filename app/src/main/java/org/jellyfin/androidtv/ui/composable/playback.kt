@@ -42,7 +42,9 @@ fun rememberPlayerPositionInfo(
 	LaunchedEffect(playing, precision) {
 		val precisionMs = precision.inWholeMilliseconds
 
-		while (playing) {
+		// KFIN: keep polling while paused too - otherwise seeking on a paused
+		// video never updates the seekbar / position text
+		while (true) {
 			positionInfo.value = playbackManager.state.positionInfo
 
 			delay(precisionMs - (positionInfo.value.active.inWholeMilliseconds % precisionMs))

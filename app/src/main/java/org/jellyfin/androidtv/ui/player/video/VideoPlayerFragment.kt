@@ -25,6 +25,7 @@ class VideoPlayerFragment : Fragment() {
 	private val videoQueueManager by inject<VideoQueueManager>()
 	private val playbackManager by inject<PlaybackManager>()
 	private val api by inject<ApiClient>()
+	private val navigationRepository by inject<org.jellyfin.androidtv.ui.navigation.NavigationRepository>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -35,15 +36,30 @@ class VideoPlayerFragment : Fragment() {
 		playbackManager.queue.clear()
 		playbackManager.queue.addSupplier(queueSupplier)
 
-		// Set position
-		arguments?.getInt(EXTRA_POSITION)?.milliseconds?.let {
-			lifecycleScope.launch {
-				playbackManager.state.seek(it)
-			}
+		// KFIN: honor the queue position the launcher stored - without this
+		// the new player always started from the FIRST item, so clicking any
+		// episode in the list started episode 1
+		val startIndex = videoQueueManager.getCurrentMediaPosition()
+		val startPosition = arguments?.getInt(EXTRA_POSITION)?.milliseconds
+		lifecycleScope.launch {
+			if (startIndex > 0) playbackManager.queue.setIndex(startIndex)
+			startPosition?.let { playbackManager.state.seek(it) }
 		}
 
 		// Pause player until the initial resume
 		playbackManager.state.pause()
+
+		// KFIN: Back (incl. ESC on emulators, which bypasses the Compose key
+		// handlers) first closes the option menu, then the panel, and only
+		// then leaves the player
+		requireActivity().onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+			override fun handleOnBackPressed() {
+				val consumed = KfinPlayerBack.handler?.invoke() == true
+				// KFIN: re-dispatching into the same dispatcher is a no-op
+				// (reentrancy) - leave through the app router instead
+				if (!consumed) navigationRepository.goBack()
+			}
+		})
 	}
 
 	override fun onCreateView(

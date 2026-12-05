@@ -57,7 +57,7 @@ class KfinMenuPopup private constructor(
 			}
 			lateinit var self: KfinMenuPopup
 			val rowViews = mutableListOf<View>()
-			val checkColor = 0xFFFF0033.toInt()
+			val checkColor = 0xFF8B5CF6.toInt()
 
 			val groups = if (grid) items.chunked(columns) else items.map { listOf(it) }
 

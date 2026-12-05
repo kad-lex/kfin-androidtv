@@ -3,8 +3,14 @@ package org.jellyfin.androidtv.ui.player.base
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.jellyfin.androidtv.ui.composable.rememberPlayerPositionInfo
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.ui.base.Seekbar
 import org.jellyfin.androidtv.ui.base.SeekbarColors
@@ -14,19 +20,22 @@ import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.koin.compose.koinInject
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.times
 
 @Composable
 fun PlayerSeekbar(
 	modifier: Modifier = Modifier,
 	colors: SeekbarColors = SeekbarDefaults.colors(
-		// KFIN: YouTube-red progress
-		progressColor = Color(0xFFFF0033)
+		// KFIN: accent-purple progress
+		progressColor = Color(0xFF8B5CF6)
 	),
 	playbackManager: PlaybackManager = koinInject<PlaybackManager>(),
 ) {
 	val playState by playbackManager.state.playState.collectAsState()
-	val positionInfo = playbackManager.state.positionInfo
+	// KFIN: reactive position info - a plain read left the seekbar disabled
+	// (duration=0 at first composition) so it never took focus
+	val positionInfo by rememberPlayerPositionInfo(playbackManager, precision = 1.seconds)
 	val progress by rememberPlayerProgress(
 		playing = playState == PlayState.PLAYING,
 		active = positionInfo.active,
@@ -34,6 +43,10 @@ fun PlayerSeekbar(
 	)
 	val seekForwardAmount = remember { playbackManager.options.defaultFastForwardAmount() }
 	val seekRewindAmount = remember { playbackManager.options.defaultRewindAmount() }
+	// KFIN: pressing left/right only moves the visual position; ONE real seek
+	// fires when scrubbing ends - seeking on every press restarted buffering
+	// each time and the position appeared to roll back
+	var pendingSeek by remember { mutableStateOf<Duration?>(null) }
 
 	Seekbar(
 		progress = progress.toDouble() * positionInfo.duration,
@@ -41,9 +54,19 @@ fun PlayerSeekbar(
 		duration = positionInfo.duration,
 		seekForwardAmount = seekForwardAmount,
 		seekRewindAmount = seekRewindAmount,
-		onScrubbing = { scrubbing -> playbackManager.state.setScrubbing(scrubbing) },
-		onSeek = { progress -> playbackManager.state.seek(progress) },
-		modifier = modifier,
+		onScrubbing = { scrubbing ->
+			playbackManager.state.setScrubbing(scrubbing)
+			if (!scrubbing) {
+				pendingSeek?.let { playbackManager.state.seek(it) }
+				pendingSeek = null
+			}
+		},
+		onSeek = { progress -> pendingSeek = progress },
+		// KFIN: 16dp focus target with the visual bar padded back to 4dp -
+		// a bare 4dp strip was nearly impossible to land on with the D-pad
+		modifier = modifier
+			.height(16.dp)
+			.padding(vertical = 6.dp),
 		colors = colors,
 		enabled = positionInfo.duration > Duration.ZERO,
 	)

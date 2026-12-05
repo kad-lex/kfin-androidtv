@@ -112,7 +112,7 @@ object PopupMenuStyler {
 	private val checkTint: ColorStateList by lazy {
 		ColorStateList(
 			arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-			intArrayOf(0xFFFF0033.toInt(), 0x80FFFFFF.toInt())
+			intArrayOf(0xFF8B5CF6.toInt(), 0x80FFFFFF.toInt())
 		)
 	}
 

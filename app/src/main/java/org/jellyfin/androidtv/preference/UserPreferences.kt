@@ -194,7 +194,8 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Use playback rewrite module for video
 		 */
-		var playbackRewriteVideoEnabled = booleanPreference("playback_new", false)
+		// KFIN: the Compose player is the default now
+		var playbackRewriteVideoEnabled = booleanPreference("playback_new", true)
 
 		/**
 		 * When to show the clock.

@@ -106,10 +106,13 @@ class ExternalPlayerActivity : FragmentActivity() {
 	}
 
 	private fun playItem(item: BaseItemDto, mediaSource: MediaSourceInfo, position: Duration) {
-		val videoUrl = api.videosApi.getVideoStreamUrl(
-			itemId = item.id,
-			mediaSourceId = mediaSource.id,
-			static = true,
+		// KFIN: the url is built by hand: the SDK url has no auth token (the
+		// Dune player got a 401) and no file extension in the path (the Dune
+		// player picks its demuxer by the extension)
+		val container = mediaSource.container ?: "mkv"
+		val videoUrl = api.createUrl(
+			"Videos/${item.id}/stream.$container" +
+				"?static=true&mediaSourceId=${mediaSource.id}&api_key=${api.accessToken}"
 		).toUri()
 
 		val playIntent = Intent(Intent.ACTION_VIEW).apply {

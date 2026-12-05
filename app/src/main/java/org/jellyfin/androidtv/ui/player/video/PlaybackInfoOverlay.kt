@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -37,7 +38,8 @@ fun PlaybackInfoOverlay(
 	Column(
 		verticalArrangement = Arrangement.spacedBy(4.dp),
 		modifier = modifier
-			.background(Color.Black.copy(alpha = 0.8f))
+			.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+			.background(Color(0xF2000000))
 			.padding(16.dp)
 	) {
 		// Play method

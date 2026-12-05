@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,21 +49,46 @@ fun PlayerOverlayLayout(
 	visibilityState: PlayerOverlayVisibilityState = rememberPlayerOverlayVisibility(),
 	header: (@Composable () -> Unit)? = null,
 	controls: (@Composable () -> Unit)? = null,
-) = Box(
+	// KFIN: lets an in-window overlay (the option menus) consume Back before
+	// the panel hides
+	onBackOverride: (() -> Boolean)? = null,
+) {
+	// KFIN: the key that woke the overlay up also has its KeyUp swallowed -
+	// otherwise the release landed on the focused button and e.g. paused
+	// the video right as the panel appeared
+	val swallowKeyUp = remember { mutableStateOf<Key?>(null) }
+
+	Box(
 	modifier = modifier
 		.fillMaxSize()
 		.focusable()
 		.onPreviewKeyEvent {
-			// Reset hide timer on key presses
-			if (visibilityState.visible) visibilityState.show()
+			if (it.type == KeyEventType.KeyUp && swallowKeyUp.value == it.key) {
+				swallowKeyUp.value = null
+				return@onPreviewKeyEvent true
+			}
+
+			// KFIN: reset the hide timer on key DOWNS only, and never for Back -
+			// the KeyUp of the very Back press that hid the panel re-showed it
+			// through this branch (the state recomposition lags a frame)
+			if (it.type == KeyEventType.KeyDown && it.key != Key.Back && visibilityState.visible) {
+				visibilityState.show()
+			}
 
 			// Otherwise, only act on key down
 			if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
 
 			if (it.key == Key.Back && visibilityState.visible) {
-				visibilityState.hide()
+				if (onBackOverride?.invoke() != true) visibilityState.hide()
+				// KFIN: the KeyUp of this press must be swallowed too - an
+				// unconsumed Back KeyUp triggers onBackPressed and closes the
+				// whole player right after the panel hid
+				swallowKeyUp.value = Key.Back
 				true
-			} else if (!it.nativeKeyEvent.isSystem && !visibilityState.visible) {
+			} else if ((it.key == Key.DirectionCenter || it.key == Key.DirectionUp) && !visibilityState.visible) {
+				// KFIN: the panel wakes up on UP or OK while the video plays
+				// fullscreen; the waking press is swallowed whole
+				swallowKeyUp.value = it.key
 				visibilityState.show()
 				true
 			} else {
@@ -117,7 +143,9 @@ fun PlayerOverlayLayout(
 				contentAlignment = Alignment.BottomCenter,
 				modifier = Modifier
 					.fillMaxWidth()
-					.fillMaxHeight(1f / 3)
+					// KFIN: wrap the content - the fixed 1/3 height clipped the
+					// capsule's action row (subtitles / audio / speed)
+					.wrapContentHeight()
 					.background(
 						brush = Brush.verticalGradient(
 							colors = listOf(
@@ -149,6 +177,7 @@ fun PlayerOverlayLayout(
 		}
 	}
 }
+}
 
 data class PlayerOverlayVisibilityState(
 	val visible: Boolean,
@@ -161,17 +190,28 @@ data class PlayerOverlayVisibilityState(
 @Composable
 fun rememberPlayerOverlayVisibility(
 	timeout: Duration = 5.seconds,
+	// KFIN: pinned (paused playback) keeps the panel open until resumed
+	pinned: Boolean = false,
 ): PlayerOverlayVisibilityState {
 	val scope = rememberCoroutineScope()
 	var timerVisible by remember { mutableStateOf(false) }
 	var timerJob by remember { mutableStateOf<Job?>(null) }
+	val pinnedState = androidx.compose.runtime.rememberUpdatedState(pinned)
 
 	fun show() {
 		timerJob?.cancel()
 		timerVisible = true
 		timerJob = scope.launch {
 			delay(timeout)
-			timerVisible = false
+			if (!pinnedState.value) timerVisible = false
+		}
+	}
+
+	// KFIN: pause pins the panel; resuming restarts the auto-hide timer
+	LaunchedEffect(pinned) {
+		if (pinned) {
+			timerJob?.cancel()
+			timerVisible = true
 		}
 	}
 

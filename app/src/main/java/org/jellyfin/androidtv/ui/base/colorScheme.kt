@@ -10,7 +10,8 @@ fun colorScheme(): ColorScheme = ColorScheme(
 	onBackground = Tokens.Color.colorBluegrey25,
 	button = Color(0xB3747474),
 	onButton = Color(0xFFDDDDDD),
-	buttonFocused = Color(0xE6CCCCCC),
+	// KFIN: focused buttons fill light purple (player + compose UI)
+	buttonFocused = Color(0xE6A78BFA),
 	onButtonFocused = Color(0xFF444444),
 	buttonDisabled = Color(0x33747474),
 	onButtonDisabled = Color(0xFF686868),
