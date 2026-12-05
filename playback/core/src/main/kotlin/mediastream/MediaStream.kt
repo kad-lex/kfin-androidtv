@@ -50,6 +50,23 @@ data class MediaStreamAudioTrack(
 	val bitrate: Int,
 	val channels: Int,
 	val sampleRate: Int,
+	// KFIN: for the audio track picker
+	val index: Int = 0,
+	val language: String? = null,
+	val displayName: String? = null,
+) : MediaStreamTrack
+
+/**
+ * KFIN: a subtitle track of the media stream; [deliveryUrl] is set for
+ * external (sidecar) subtitles the player must load separately.
+ */
+data class MediaStreamSubtitleTrack(
+	override val codec: String,
+	val language: String?,
+	val displayName: String,
+	val index: Int,
+	val isExternal: Boolean,
+	val deliveryUrl: String?,
 ) : MediaStreamTrack
 
 data class MediaStreamVideoTrack(

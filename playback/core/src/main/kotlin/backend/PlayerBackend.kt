@@ -41,5 +41,11 @@ interface PlayerBackend {
 	fun setSpeed(speed: Float)
 
 	fun setTimedEvents(timedEvents: List<TimedEvent>)
+
+	// KFIN: track selection (subtitles / audio); backends without support
+	// keep the defaults
+	fun getSelectableTracks(): List<SelectableTrack> = emptyList()
+	fun selectTrack(track: SelectableTrack) {}
+	fun clearTracks(type: PlayerTrackType) {}
 }
 

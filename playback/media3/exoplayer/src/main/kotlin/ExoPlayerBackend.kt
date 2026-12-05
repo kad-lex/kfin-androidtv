@@ -31,6 +31,8 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
 import org.jellyfin.playback.core.backend.BasePlayerBackend
+import org.jellyfin.playback.core.backend.PlayerTrackType
+import org.jellyfin.playback.core.backend.SelectableTrack
 import org.jellyfin.playback.core.mediastream.MediaStream
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.mediaStream
@@ -234,6 +236,30 @@ class ExoPlayerBackend(
 			setTag(item)
 			setMediaId(stream.hashCode().toString())
 			setUri(stream.url)
+			// KFIN: external (sidecar) subtitles become ExoPlayer text tracks -
+			// they render through the subtitle view and show up in the track
+			// picker like embedded ones
+			val subtitleConfigs = stream.tracks
+				.filterIsInstance<org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack>()
+				.mapNotNull { track ->
+					val url = track.deliveryUrl ?: return@mapNotNull null
+					// KFIN: the mime must match the SERVED format (the url), not
+					// the source codec - the fallback endpoint always serves vtt
+					val path = url.substringBefore('?').lowercase()
+					val mime = when {
+						path.endsWith(".vtt") -> androidx.media3.common.MimeTypes.TEXT_VTT
+						path.endsWith(".srt") -> androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
+						track.codec.lowercase() in listOf("ass", "ssa") -> "text/x-ssa"
+						else -> androidx.media3.common.MimeTypes.TEXT_VTT
+					}
+					MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(url))
+						.setMimeType(mime)
+						.setLabel(track.displayName)
+						.setId("kfin-sub-${track.index}")
+						.apply { track.language?.let { setLanguage(it) } }
+						.build()
+				}
+			if (subtitleConfigs.isNotEmpty()) setSubtitleConfigurations(subtitleConfigs)
 		}.build()
 
 		// Remove any excessive items from the start
@@ -335,5 +361,53 @@ class ExoPlayerBackend(
 
 	override fun setTimedEvents(timedEvents: List<TimedEvent>) {
 		timedEventState.setTimedEvents(exoPlayer, timedEvents)
+	}
+
+	// KFIN: subtitle / audio track selection for the player UI pickers
+	override fun getSelectableTracks(): List<SelectableTrack> {
+		val result = mutableListOf<SelectableTrack>()
+		exoPlayer.currentTracks.groups.forEachIndexed { groupIndex, group ->
+			val type = when (group.type) {
+				C.TRACK_TYPE_TEXT -> PlayerTrackType.SUBTITLE
+				C.TRACK_TYPE_AUDIO -> PlayerTrackType.AUDIO
+				else -> return@forEachIndexed
+			}
+			for (trackIndex in 0 until group.length) {
+				if (!group.isTrackSupported(trackIndex)) continue
+				val format = group.getTrackFormat(trackIndex)
+				val name = format.label
+					?: format.language?.let { java.util.Locale(it).displayLanguage.replaceFirstChar { c -> c.uppercase() } }
+					?: "Дорожка ${trackIndex + 1}"
+				result += SelectableTrack(
+					type = type,
+					groupIndex = groupIndex,
+					trackIndex = trackIndex,
+					name = name,
+					selected = group.isTrackSelected(trackIndex),
+				)
+			}
+		}
+		return result
+	}
+
+	override fun selectTrack(track: SelectableTrack) {
+		val group = exoPlayer.currentTracks.groups.getOrNull(track.groupIndex) ?: return
+		val params = exoPlayer.trackSelectionParameters.buildUpon()
+		// KFIN: operate on the group's real type - subtitles come as both TEXT
+		// and SUBTITLE track types
+		params.clearOverridesOfType(group.type)
+		params.setTrackTypeDisabled(group.type, false)
+		params.addOverride(
+			androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, track.trackIndex)
+		)
+		exoPlayer.trackSelectionParameters = params.build()
+	}
+
+	override fun clearTracks(type: PlayerTrackType) {
+		if (type != PlayerTrackType.SUBTITLE) return
+		val params = exoPlayer.trackSelectionParameters.buildUpon()
+		params.clearOverridesOfType(C.TRACK_TYPE_TEXT)
+		params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+		exoPlayer.trackSelectionParameters = params.build()
 	}
 }

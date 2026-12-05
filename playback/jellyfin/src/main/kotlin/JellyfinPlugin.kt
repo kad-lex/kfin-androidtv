@@ -17,7 +17,11 @@ fun jellyfinPlugin(
 	mediaSegmentSkipTypes: Set<MediaSegmentType> = emptySet(),
 	lifecycle: Lifecycle? = null,
 ) = playbackPlugin {
-	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder))
+	// KFIN: shared overrides + the switcher service for the quality/audio menus
+	val streamOverrides = org.jellyfin.playback.jellyfin.mediastream.KfinStreamOverrides()
+	val streamResolver = JellyfinMediaStreamResolver(api, deviceProfileBuilder, streamOverrides)
+	provide(streamResolver)
+	provide(org.jellyfin.playback.jellyfin.mediastream.KfinStreamSwitcher(streamResolver, streamOverrides))
 
 	val playSessionService = PlaySessionService(api)
 	provide(playSessionService)
