@@ -120,6 +120,7 @@ class MainActivity : FragmentActivity() {
 										|| fragment is org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
 									isNewHomeShown.value = fragment is org.jellyfin.androidtv.ui.home.HomeFragment
 						|| fragment is org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment
+						|| fragment is org.jellyfin.androidtv.ui.search.SearchFragment
 									isDetailsShown.value = fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 										|| fragment is org.jellyfin.androidtv.ui.browsing.CollectionFragment
 										|| (fragment as? org.jellyfin.androidtv.ui.browsing.GenericFolderFragment)?.isSeasonPage() == true
@@ -131,7 +132,8 @@ class MainActivity : FragmentActivity() {
 										isPlayerShown.value = false
 									}
 									if (fragment is org.jellyfin.androidtv.ui.home.HomeFragment
-										|| fragment is org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment) {
+										|| fragment is org.jellyfin.androidtv.ui.home.compose.KfinLibraryFragment
+										|| fragment is org.jellyfin.androidtv.ui.search.SearchFragment) {
 										isNewHomeShown.value = false
 									}
 									if (fragment is org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment) {
@@ -143,91 +145,9 @@ class MainActivity : FragmentActivity() {
 							supportFragmentManager.registerFragmentLifecycleCallbacks(callback, true)
 							onDispose { supportFragmentManager.unregisterFragmentLifecycleCallbacks(callback) }
 						}
-						AnimatedVisibility(
-							visible = !isPlayerShown.value && !isDetailsShown.value && !isNewHomeShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED,
-							modifier = Modifier.align(Alignment.TopStart),
-							enter = fadeIn(tween(300)),
-							exit = fadeOut(tween(300))
-						) {
-							Box(
-								modifier = Modifier
-									.zIndex(1f)
-									.padding(start = 16.dp, top = with(LocalDensity.current) { 5f.toDp() })
-									.onKeyEvent { keyEvent ->
-										if (keyEvent.type == KeyEventType.KeyDown) {
-											when (keyEvent.key) {
-												// KFIN: moving up from the status bar is blocked
-												Key.DirectionUp -> true
-												Key.DirectionDown -> when {
-													HomeFocusCoordinator.isActive -> {
-														HomeFocusCoordinator.moveToCarousel()
-														true
-													}
-													// KFIN: on content screens DOWN from any status bar
-													// button jumps straight to the primary action
-													ContentPrimaryAction.hasPrimary -> {
-														ContentPrimaryAction.requestPrimary()
-														true
-													}
-													else -> false
-												}
-												else -> false
-											}
-										} else {
-											false
-										}
-									}
-							) {
-								HomeStatusBar()
-
-								// KFIN: default focus on the home button at app start
-								var autoFocusedHome by remember { androidx.compose.runtime.mutableStateOf(false) }
-								androidx.compose.runtime.LaunchedEffect(Unit) {
-									if (!autoFocusedHome) {
-										autoFocusedHome = true
-										kotlinx.coroutines.delay(600)
-										if (supportFragmentManager.backStackEntryCount == 0 && !org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.skipHomeAutofocusOnce && !isNewHomeShown.value) {
-											org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.focusHome()
-										} else {
-										org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.skipHomeAutofocusOnce = false
-										}
-									}
-								}
-							}
-
-						}
-
-
-						// KFIN: clock + profile capsule, top-right, home screen only (hidden on details)
-						if (!isPlayerShown.value && !isDetailsShown.value && !isNewHomeShown.value && playState != PlayState.PLAYING && playState != PlayState.PAUSED) {
-							Box(
-								modifier = Modifier
-									.align(Alignment.TopEnd)
-									.zIndex(1f)
-									.padding(
-										top = with(LocalDensity.current) { 5f.toDp() },
-										end = 28.dp
-									)
-									// KFIN: the profile capsule is one layer with the status bar
-									.onKeyEvent { keyEvent ->
-										if (keyEvent.type == KeyEventType.KeyDown) {
-											when (keyEvent.key) {
-												Key.DirectionUp -> true
-												Key.DirectionDown -> {
-													HomeFocusCoordinator.moveToCarousel()
-													true
-												}
-												else -> false
-											}
-										} else {
-											false
-										}
-									}
-							) {
-								ProfileClockCapsule()
-							}
-						}
-
+						// KFIN: the legacy leanback status bar is REMOVED system-wide -
+						// every screen either has its own Compose header or relies on Back
+						// KFIN: the legacy profile/clock capsule is REMOVED system-wide
 						InAppScreensaver()
 						MainActivitySettings()
 					}

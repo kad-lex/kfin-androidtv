@@ -87,11 +87,11 @@ fun SearchVoiceInput(
 			)
 		}
 
-		// KFIN: opaque status-bar style - black capsule, white focus fill
+		// KFIN: Obsidian capsule - surface fill, light-purple focus fill
 		val glassColors = IconButtonDefaults.colors(
-			containerColor = Color.Black,
+			containerColor = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground,
 			contentColor = Color.White,
-			focusedContainerColor = Color.White,
+			focusedContainerColor = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.focusedButtonFill,
 			focusedContentColor = Color(0xE6000000),
 		)
 		val colors = glassColors.let {

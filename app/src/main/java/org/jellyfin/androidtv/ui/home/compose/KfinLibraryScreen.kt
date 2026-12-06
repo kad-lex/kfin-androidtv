@@ -566,14 +566,7 @@ private fun LibraryCard(
 				}
 				.accentGlow(accent, glowAlpha * breath.floatValue)
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
-				.background(HomeTokens.surface)
-				.border(
-					width = if (focused) 2.dp else 1.dp,
-					// KFIN: the ring uses the card's own accent (same as the glow);
-					// the resting outline is 1dp but twice as opaque (was 0x1A)
-					color = if (focused) (accent ?: HomeTokens.focus) else Color(0x33FFFFFF),
-					shape = RoundedCornerShape(HomeTokens.cardRadius),
-				),
+				.background(HomeTokens.surface),
 		) {
 		if (item.posterUrl != null) {
 			AsyncImage(
@@ -625,6 +618,19 @@ private fun LibraryCard(
 				)
 			}
 		}
+		// KFIN: the ring lives in an overlay ON TOP of the poster - a border
+		// modifier draws under the content and the poster covered its inner dp
+		Box(
+			modifier = Modifier
+				.matchParentSize()
+				.border(
+					width = if (focused) 2.dp else 1.dp,
+					// KFIN: the ring uses the card's own accent (same as the glow);
+					// the resting outline is 1dp but twice as opaque (was 0x1A)
+					color = if (focused) (accent ?: HomeTokens.focus) else Color(0x33FFFFFF),
+					shape = RoundedCornerShape(HomeTokens.cardRadius),
+				),
+		)
 		}
 	}
 }

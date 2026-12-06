@@ -235,7 +235,7 @@ private fun KfinMovieDialog(
 					}
 				}
 				.clip(RoundedCornerShape(20.dp))
-				.background(Color(0xFF10141F))
+				.background(ObsidianTheme.modalBackground)
 				.border(2.dp, accent, RoundedCornerShape(20.dp))
 				.focusGroup(),
 		) {
@@ -362,7 +362,7 @@ private fun MoviePoster(
 			.width(250.dp)
 			.height(if (square) 250.dp else 375.dp)
 			.clip(RoundedCornerShape(14.dp))
-			.background(Color(0xFF0A0D13)),
+			.background(ObsidianTheme.tileBackground),
 	) {
 		if (poster != null) {
 			AsyncImage(
@@ -583,7 +583,7 @@ private fun ActionPill(
 		modifier = Modifier
 			.height(38.dp)
 			.clip(shape)
-			.background(if (primary) Color.White else Color(0xFF1C222E))
+			.background(if (primary) Color.White else ObsidianTheme.chipBackground)
 			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), shape)
 			.onFocusChanged { focused = it.hasFocus }
 			.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -620,7 +620,7 @@ private fun ActionCircle(
 		modifier = Modifier
 			.size(38.dp)
 			.clip(CircleShape)
-			.background(if (active) HomeTokens.accent else Color(0xFF1C222E))
+			.background(if (active) HomeTokens.accent else ObsidianTheme.chipBackground)
 			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
@@ -720,7 +720,7 @@ private fun MovieActions(
 			modifier = Modifier
 				.size(38.dp)
 				.clip(CircleShape)
-				.background(Color(0xFF1C222E))
+				.background(ObsidianTheme.chipBackground)
 				.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 				.onFocusChanged { infoFocused = it.hasFocus }
 				.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onInfo),
@@ -766,7 +766,7 @@ private fun ActorCard(
 				.fillMaxWidth()
 				.aspectRatio(1f)
 				.clip(shape)
-				.background(Color(0xFF1C222E)),
+				.background(ObsidianTheme.chipBackground),
 			contentAlignment = Alignment.Center,
 		) {
 			if (image != null) {
@@ -982,7 +982,7 @@ private fun SeriesColumn(
 				modifier = Modifier
 					.size(38.dp)
 					.clip(CircleShape)
-					.background(Color(0xFF1C222E))
+					.background(ObsidianTheme.chipBackground)
 					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1069,7 +1069,7 @@ private fun SeriesMetaRow(series: BaseItemDto) {
 				Box(
 					modifier = Modifier
 						.clip(RoundedCornerShape(6.dp))
-						.background(Color(0xFF1C222E))
+						.background(ObsidianTheme.chipBackground)
 						.padding(horizontal = 6.dp, vertical = 2.dp),
 				) {
 					Text(text = "ЗАВЕРШЁН", color = HomeTokens.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
@@ -1104,7 +1104,7 @@ private fun SeasonRow(
 			Box(
 				modifier = Modifier
 					.clip(RoundedCornerShape(10.dp))
-					.background(Color(0xFF1C222E))
+					.background(ObsidianTheme.chipBackground)
 					.padding(horizontal = 7.dp, vertical = 2.dp),
 			) {
 				Text(text = episodeCount.toString(), color = HomeTokens.textSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -1118,7 +1118,7 @@ private fun SeasonRow(
 				modifier = Modifier
 					.padding(end = 6.dp)
 					.clip(RoundedCornerShape(8.dp))
-					.background(if (isSelected) HomeTokens.accent else Color(0xFF1C222E))
+					.background(if (isSelected) HomeTokens.accent else ObsidianTheme.chipBackground)
 					.border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
 					.onFocusChanged { focused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1186,7 +1186,7 @@ private fun EpisodeRow(
 		modifier = modifier
 			.fillMaxWidth()
 			.clip(shape)
-			.background(Color(0xFF0A0D13))
+			.background(ObsidianTheme.tileBackground)
 			// KFIN: all episode tiles look the same; only the focused one gets
 			// the accent frame
 			.border(
@@ -1357,7 +1357,7 @@ private fun EpisodeActionCircle(
 		modifier = Modifier
 			.size(28.dp)
 			.clip(CircleShape)
-			.background(if (active) HomeTokens.accent else Color(0xFF1C222E))
+			.background(if (active) HomeTokens.accent else ObsidianTheme.chipBackground)
 			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
@@ -1381,7 +1381,7 @@ private fun EpisodeActionInfoCircle(
 		modifier = Modifier
 			.size(28.dp)
 			.clip(CircleShape)
-			.background(Color(0xFF1C222E))
+			.background(ObsidianTheme.chipBackground)
 			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
@@ -1408,7 +1408,7 @@ private fun EpisodeActionPill(
 		modifier = Modifier
 			.height(28.dp)
 			.clip(shape)
-			.background(Color(0xFF1C222E))
+			.background(ObsidianTheme.chipBackground)
 			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), shape)
 			.onFocusChanged { focused = it.hasFocus }
 			.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
@@ -1451,7 +1451,7 @@ private fun EpisodeInfoCapsule(
 				modifier = Modifier
 					.width(560.dp)
 					.clip(RoundedCornerShape(10.dp))
-					.background(Color(0xFF0A0D13))
+					.background(ObsidianTheme.tileBackground)
 					.border(2.dp, HomeTokens.accent, RoundedCornerShape(10.dp))
 					.padding(horizontal = 16.dp, vertical = 12.dp),
 			) {
@@ -1595,7 +1595,7 @@ private fun CollectionColumn(
 				modifier = Modifier
 					.size(38.dp)
 					.clip(CircleShape)
-					.background(Color(0xFF1C222E))
+					.background(ObsidianTheme.chipBackground)
 					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1651,7 +1651,7 @@ private fun CollectionMovieRow(
 		modifier = modifier
 			.fillMaxWidth()
 			.clip(shape)
-			.background(Color(0xFF0A0D13))
+			.background(ObsidianTheme.tileBackground)
 			.border(
 				width = 2.dp,
 				color = if (focused) HomeTokens.accent else Color.Transparent,
@@ -1801,7 +1801,7 @@ private fun AlbumColumn(
 				modifier = Modifier
 					.size(38.dp)
 					.clip(CircleShape)
-					.background(Color(0xFF1C222E))
+					.background(ObsidianTheme.chipBackground)
 					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -1858,7 +1858,7 @@ private fun TrackRow(
 		modifier = modifier
 			.fillMaxWidth()
 			.clip(shape)
-			.background(Color(0xFF0A0D13))
+			.background(ObsidianTheme.tileBackground)
 			.border(
 				width = 2.dp,
 				color = if (focused) HomeTokens.accent else Color.Transparent,

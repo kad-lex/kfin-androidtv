@@ -56,6 +56,7 @@ class ExternalPlayerActivity : FragmentActivity() {
 	private val dataRefreshService by inject<DataRefreshService>()
 	private val externalAppRepository by inject<ExternalAppRepository>()
 	private val api by inject<ApiClient>()
+	private val userPreferences by inject<org.jellyfin.androidtv.preference.UserPreferences>()
 
 	private var resultJob: Job? = null
 
@@ -122,11 +123,14 @@ class ExternalPlayerActivity : FragmentActivity() {
 				else -> null
 			}
 
-			// Set configured app to launch
-			externalAppRepository
-				.getCurrentExternalPlayerApp(this@ExternalPlayerActivity)
-				?.componentName
-				?.let(::setComponent)
+			// KFIN: the "External player" button has its own app preference;
+			// falls back to the main player choice, then the system chooser
+			val buttonComponent = userPreferences[org.jellyfin.androidtv.preference.UserPreferences.externalPlayerButtonComponentName]
+				.takeIf { it.isNotEmpty() }
+				?.let { android.content.ComponentName.unflattenFromString(it) }
+			val targetComponent = buttonComponent
+				?: externalAppRepository.getCurrentExternalPlayerApp(this@ExternalPlayerActivity)?.componentName
+			targetComponent?.let(::setComponent)
 
 			setDataAndTypeAndNormalize(videoUrl, mediaType)
 		}

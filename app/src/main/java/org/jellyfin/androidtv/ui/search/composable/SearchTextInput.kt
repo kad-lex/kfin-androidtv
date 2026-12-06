@@ -74,21 +74,17 @@ fun SearchTextInput(
 			cursorBrush = SolidColor(color.first),
 			decorationBox = { innerTextField ->
 				// KFIN: capsule styling matching the status bar
+				// KFIN: Obsidian capsule - surface fill, accent ring in focus
 				Row(
 					verticalAlignment = Alignment.CenterVertically,
 					modifier = Modifier
 						.clip(RoundedCornerShape(40.dp))
-						.background(Color.Black)
-						.then(
-							if (focused) Modifier.border(
-								1.dp,
-								Color(0x24FFFFFF),
-								RoundedCornerShape(40.dp)
-							) else Modifier.border(
-								1.dp,
-								Color(0x24FFFFFF),
-								RoundedCornerShape(40.dp)
-							)
+						.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground)
+						.border(
+							width = if (focused) 2.dp else 1.dp,
+							color = if (focused) org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.accent
+							else Color(0x33FFFFFF),
+							shape = RoundedCornerShape(40.dp)
 						)
 						.padding(horizontal = 16.dp, vertical = 12.dp)
 				) {

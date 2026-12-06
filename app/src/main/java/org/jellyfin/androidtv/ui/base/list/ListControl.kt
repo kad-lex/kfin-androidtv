@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,13 +31,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
+import org.jellyfin.androidtv.ui.home.compose.accentGlowOutside
 
 object ListControlDefaults {
 	@ReadOnlyComposable
 	@Composable
 	fun colors(
 		containerColor: Color = JellyfinTheme.colorScheme.listButton,
-		// KFIN: focused state is a white border + inner glow, not a fill
 		focusedContainerColor: Color = Color.Transparent,
 	) = ListControlColors(
 		containerColor = containerColor,
@@ -67,12 +70,27 @@ fun ListControl(
 		else -> colors.containerColor
 	}
 	val controlShape = LocalShapes.current.large
+	val breath = remember { mutableFloatStateOf(1f) }
+	LaunchedEffect(active) {
+		if (active) {
+			val periodNs = 3_600_000_000f
+			while (true) {
+				withFrameNanos { now ->
+					val phase = (now % periodNs.toLong()) / periodNs
+					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
+				}
+			}
+		} else {
+			breath.floatValue = 1f
+		}
+	}
 
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
 			// KFIN: item height matches the watch button
 			.padding(vertical = 6.dp)
+			.accentGlowOutside(if (active) Color(0xFF8B5CF6) else null, breath.floatValue * 0.441f, 16.dp)
 			.background(backgroundColor, controlShape)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {

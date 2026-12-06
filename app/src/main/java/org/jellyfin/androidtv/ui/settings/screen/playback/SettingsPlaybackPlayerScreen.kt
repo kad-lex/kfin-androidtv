@@ -42,6 +42,7 @@ fun SettingsPlaybackPlayerScreen() {
 	val currentExternalPlayer = remember(context) { externalAppRepository.getCurrentExternalPlayerApp(context) }
 
 	var playbackRewriteVideoEnabled by rememberPreference(userPreferences, UserPreferences.playbackRewriteVideoEnabled)
+	var externalButtonComponent by rememberPreference(userPreferences, UserPreferences.externalPlayerButtonComponentName)
 	val showNewPlayer = playbackRewriteVideoEnabled || BuildConfig.DEVELOPMENT
 
 	SettingsColumn {
@@ -135,6 +136,54 @@ fun SettingsPlaybackPlayerScreen() {
 					.focusKey(
 						key = "player_external_${app.activityInfo.componentName}",
 						initialFocus = currentExternalPlayer?.componentName == app.activityInfo.componentName,
+					)
+			)
+		}
+
+		// KFIN: a separate app choice for the "External player" BUTTON on item
+		// cards - changeable any time, independent of the main player above
+		item { ListSection(headingContent = { Text("Кнопка «Внешний плеер»") }) }
+
+		item {
+			ListButton(
+				headingContent = { Text("Системный выбор") },
+				trailingContent = { RadioButton(checked = externalButtonComponent.isEmpty()) },
+				captionContent = { Text("Спрашивать при каждом запуске") },
+				onClick = {
+					externalButtonComponent = ""
+					router.back()
+				},
+				modifier = Modifier
+					.focusKey("player_button_system", initialFocus = externalButtonComponent.isEmpty())
+			)
+		}
+
+		items(externalPlayerApps) { app ->
+			val icon = remember(app, packageManager) { app.loadIcon(packageManager) }
+			val displayName = remember(app, packageManager) { app.loadLabel(packageManager).toString() }
+			val componentKey = app.activityInfo.componentName.flattenToShortString()
+
+			ListButton(
+				leadingContent = {
+					Image(
+						painter = rememberAsyncImagePainter(icon),
+						contentDescription = null,
+						modifier = Modifier
+							.size(32.dp)
+							.clip(LocalShapes.current.small)
+					)
+				},
+				headingContent = { Text(displayName) },
+				trailingContent = { RadioButton(checked = externalButtonComponent == componentKey) },
+				captionContent = { Text(stringResource(R.string.video_player_external)) },
+				onClick = {
+					externalButtonComponent = componentKey
+					router.back()
+				},
+				modifier = Modifier
+					.focusKey(
+						key = "player_button_${componentKey}",
+						initialFocus = externalButtonComponent == componentKey,
 					)
 			)
 		}

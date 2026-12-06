@@ -97,6 +97,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Component name for the external playback application.
 		 */
 		var externalPlayerComponentName = stringPreference("external_player_component", "")
+		// KFIN: the app launched by the "External player" BUTTON in item cards,
+		// independent of the main player choice above ("" = system chooser)
+		var externalPlayerButtonComponentName = stringPreference("external_player_button_component", "")
 
 		/**
 		 * Change refresh rate to match media when device supports it

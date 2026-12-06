@@ -228,7 +228,7 @@
     <string name="pref_about_title">О приложении</string>
     <string name="pref_app_theme">Тема приложения</string>
     <string name="pref_theme_emerald">Классическая изумрудная</string>
-    <string name="pref_theme_dark">Тёмная (по умолчанию)</string>
+    <string name="pref_theme_dark">Обсидиан</string>
     <string name="grid_direction_vertical">Вертикально</string>
     <string name="grid_direction_horizontal">Горизонтальное</string>
     <string name="grid_direction">Направление сетки</string>

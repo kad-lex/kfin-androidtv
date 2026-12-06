@@ -339,9 +339,9 @@ private fun StreamBadgesRow(stream: org.jellyfin.playback.core.mediastream.Playa
 		// client understands the server signal as-is, loud orange when the
 		// server has to transcode it
 		when (stream.conversionMethod) {
-			MediaConversionMethod.None -> PlayerBadge("DIRECT PLAY", Color(0xFF12351F), Color(0xFF4ADE80))
-			MediaConversionMethod.Remux -> PlayerBadge("REMUX", Color(0xFF1C2A3A), Color(0xFF7CC7FF))
-			MediaConversionMethod.Transcode -> PlayerBadge("TRANSCODE", Color(0xFF3B2410), Color(0xFFFB923C))
+			MediaConversionMethod.None -> PlayerBadge("DIRECT PLAY", org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeDirectPlayBg, org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeDirectPlayText)
+			MediaConversionMethod.Remux -> PlayerBadge("REMUX", org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeRemuxBg, org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeRemuxText)
+			MediaConversionMethod.Transcode -> PlayerBadge("TRANSCODE", org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeTranscodeBg, org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.badgeTranscodeText)
 		}
 		resolution?.let { PlayerBadge(it) }
 		hdr?.let { PlayerBadge(it) }

@@ -46,6 +46,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +55,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -100,14 +103,15 @@ import java.util.UUID
 
 // KFIN: design tokens from the home constructor spec - ALL layout/style
 // decisions are local and fixed, nothing is taken from server display prefs
+// KFIN: all values come from the Obsidian theme (KfinTheme.kt)
 object HomeTokens {
-	val background = Color(0xFF0B0D12)
-	val surface = Color(0xFF141821)
-	val text = Color(0xFFF3F4F6)
-	val textSecondary = Color(0xFF94A3B8)
+	val background = ObsidianTheme.background
+	val surface = ObsidianTheme.surface
+	val text = ObsidianTheme.text
+	val textSecondary = ObsidianTheme.textSecondary
 	// KFIN: selection is WHITE; purple stays only as a decorative accent
-	val focus = Color.White
-	val accent = Color(0xFF8B5CF6)
+	val focus = ObsidianTheme.focus
+	val accent = ObsidianTheme.accent
 	val cardRadius = 12.dp
 	val cardGap = 11.dp
 	val contentEdge = 28.dp
@@ -416,7 +420,12 @@ fun HomeHeader(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			HomeRoundButton(iconRes = R.drawable.ic_search, label = stringResource(R.string.lbl_search), onClick = onSearch)
-			HomeRoundButton(iconRes = R.drawable.ic_settings, label = stringResource(R.string.lbl_settings), onClick = onSettings)
+			// KFIN: the settings dialog anchors itself under this button
+			Box(modifier = Modifier.onGloballyPositioned {
+				org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.settingsButtonBottomY = it.boundsInRoot().bottom
+			}) {
+				HomeRoundButton(iconRes = R.drawable.ic_settings, label = stringResource(R.string.lbl_settings), onClick = onSettings)
+			}
 		}
 	}
 }
@@ -686,6 +695,35 @@ fun Modifier.accentGlow(color: Color?, alpha: Float): Modifier = this.drawBehind
 			cornerRadius = CornerRadius(corner + spread),
 		)
 	}
+}
+
+fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androidx.compose.ui.unit.Dp): Modifier = this.drawBehind {
+	if (color == null || alpha <= 0f) return@drawBehind
+	val canvas = drawContext.canvas.nativeCanvas
+	val clipPath = android.graphics.Path().apply {
+		addRoundRect(
+			0f, 0f, size.width, size.height,
+			cornerRadius.toPx(), cornerRadius.toPx(),
+			android.graphics.Path.Direction.CW,
+		)
+	}
+	val checkpoint = canvas.save()
+	canvas.clipOutPath(clipPath)
+	val maxSpread = 14.dp.toPx()
+	val corner = cornerRadius.toPx()
+	val layers = 14
+	for (i in layers downTo 1) {
+		val spread = maxSpread * i / layers
+		val layerAlpha = 0.14f * alpha * (1f - (i - 1f) / layers)
+		drawRoundRect(
+			color = color,
+			alpha = layerAlpha,
+			topLeft = Offset(-spread, -spread),
+			size = Size(size.width + spread * 2, size.height + spread * 2),
+			cornerRadius = CornerRadius(corner + spread),
+		)
+	}
+	canvas.restoreToCount(checkpoint)
 }
 
 // KFIN: focused card info block above the row (constructor mock): caps

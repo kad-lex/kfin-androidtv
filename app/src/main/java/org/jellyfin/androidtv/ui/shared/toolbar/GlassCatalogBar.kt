@@ -38,6 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -45,6 +49,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -113,7 +119,6 @@ fun GlassCatalogBar(
 		modifier = modifier
 			.widthIn(max = 1240.dp + sizeIncrease)
 			.horizontalScroll(rememberScrollState())
-			.clip(barShape)
 			// KFIN: no vertical padding - the pills sit flush with the
 			// 5px top gap, level with the clock/profile capsule
 			.padding(horizontal = 10.dp + halfSizeIncrease)
@@ -149,7 +154,28 @@ private fun GlassCatalogTab(
 	)
 	Box(
 		modifier = Modifier
-			.focusRequester(focusRequester)			.clip(barShape)
+			.focusRequester(focusRequester)
+			.drawBehind {
+				if (isActive) {
+					val thickness = 0.5.dp.toPx()
+					val bottom = size.height - 5.dp.toPx()
+					val glowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+						color = Color(0xFF8B5CF6).toArgb()
+						maskFilter = android.graphics.BlurMaskFilter(3.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+					}
+					drawContext.canvas.nativeCanvas.drawRoundRect(
+						0f, bottom, size.width, bottom + thickness,
+						thickness, thickness, glowPaint,
+					)
+					drawRoundRect(
+						color = Color(0xFF8B5CF6),
+						topLeft = Offset(0f, bottom),
+						size = Size(size.width, thickness),
+						cornerRadius = CornerRadius(thickness),
+					)
+				}
+			}
+			.clip(barShape)
 			.background(if (isActive) fill else Color.Black, barShape)
 			.onFocusChanged { focusState ->
 				isFocused = focusState.hasFocus
