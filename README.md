@@ -4,6 +4,7 @@
 
 <h3 align="center">Jellyfin для Android TV в стиле Obsidian</h3>
 <p align="center"><a href="#english">English</a> | <a href="#russian">Русский</a></p>
+<p align="center"><a href="https://www.donationalerts.com/r/kadlex">Поддержать проект</a></p>
 
 <a id="russian"></a>
 
@@ -91,6 +92,8 @@ KFIN — независимо устанавливаемый форк [Jellyfin 
 KFIN is an independently installable fork of [Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv), rebuilt with Jetpack Compose. The Obsidian dark theme brings the home screen, libraries, media cards, search and player together with translucent panels, soft outlines, purple accents and TV remote navigation.
 
 The `org.kfin.androidtv` package installs separately and does not replace the original Jellyfin app.
+
+[Support the project](https://www.donationalerts.com/r/kadlex)
 
 ## Screenshots
 
