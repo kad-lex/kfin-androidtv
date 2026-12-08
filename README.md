@@ -3,7 +3,9 @@
 </p>
 
 <h3 align="center">Jellyfin для Android TV в стиле Obsidian</h3>
-<p align="center"><a href="#english">English below</a></p>
+<p align="center"><a href="#english">English</a> | <a href="#russian">Русский</a></p>
+
+<a id="russian"></a>
 
 ---
 
