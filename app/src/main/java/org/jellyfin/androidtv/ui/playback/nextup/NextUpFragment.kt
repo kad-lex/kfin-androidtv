@@ -7,14 +7,18 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -34,6 +39,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import kotlinx.coroutines.launch
@@ -59,6 +69,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 import java.util.UUID
 
 @Composable
@@ -86,7 +97,7 @@ fun NextUpScreen(
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
-			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.videoPlayer(0), true)
+			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.videoPlayerNew(0), true)
 			// Close activity
 			NextUpState.CLOSE -> navigationRepository.goBack()
 			// Unknown state
@@ -97,14 +108,12 @@ fun NextUpScreen(
 	val focusRequester = remember { FocusRequester() }
 
 	Box {
-		AppBackground()
-
 		// KFIN: no logo on the next-up screen
 
 		// Overlay
 		NextUpOverlay(
 			modifier = Modifier
-				.align(Alignment.BottomCenter)
+				.align(Alignment.BottomEnd)
 				.focusRequester(focusRequester),
 			item = requireNotNull(item),
 			onConfirm = { viewModel.playNext() },
@@ -123,12 +132,16 @@ fun NextUpOverlay(
 	item: NextUpItemData,
 	onConfirm: () -> Unit,
 	onCancel: () -> Unit,
+	autoConfirm: Boolean = true,
+	timerOverrideMillis: Int? = null,
+	onMoveDown: () -> Unit = onCancel,
 ) = ProvideTextStyle(JellyfinTheme.typography.default.copy(color = Color.White)) {
 	val api = koinInject<ApiClient>()
 	val userPreferences = koinInject<UserPreferences>()
 	val confirmTimer = remember { Animatable(0f) }
 	LaunchedEffect(item) {
-		val durationMillis = userPreferences[UserPreferences.nextUpTimeout]
+		if (!autoConfirm) return@LaunchedEffect
+		val durationMillis = timerOverrideMillis ?: userPreferences[UserPreferences.nextUpTimeout]
 		if (durationMillis == NEXTUP_TIMER_DISABLED) {
 			// Make sure to cancel any running timer
 			confirmTimer.snapTo(0f)
@@ -147,28 +160,52 @@ fun NextUpOverlay(
 	}
 
 	val focusRequester = remember { FocusRequester() }
+	LaunchedEffect(item) {
+		kotlinx.coroutines.delay(100)
+		runCatching { focusRequester.requestFocus() }
+	}
 	Row(
 		horizontalArrangement = Arrangement.spacedBy(16.dp),
 		modifier = modifier
-			.overscan()
-			.fillMaxWidth()
+			.padding(bottom = 8.dp)
+			.width(576.dp)
+			.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+			.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f))
+			.playerGlassTexture()
+			.border(1.dp, Color(0x33FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+			.padding(16.dp)
+			.onKeyEvent {
+				if (it.key == Key.DirectionDown && it.type == KeyEventType.KeyDown) {
+					onMoveDown()
+					true
+				} else false
+			}
 			.focusRestorer(focusRequester)
 	) {
 		item.thumbnail?.let { thumbnail ->
-			AsyncImage(
+			Box(
 				modifier = Modifier
 					.align(Alignment.CenterVertically)
-					.height(145.dp)
-					.aspectRatio(thumbnail.aspectRatio ?: 1f)
-					// KFIN: rounded preview corners, same as the pills
-					.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
-				url = thumbnail.getUrl(api, maxWidth = 1280),
-				blurHash = thumbnail.blurHash,
-				aspectRatio = thumbnail.aspectRatio ?: 1f,
-				// KFIN: CENTER_CROP fills the view bounds so the rounded clip
-				// actually cuts the image corners (FIT_CENTER letterboxes)
-				scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
-			)
+					.width(240.dp)
+					.aspectRatio(16f / 9f)
+					.shadow(6.dp, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+					.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+					.background(org.jellyfin.androidtv.ui.home.compose.HomeTokens.surface),
+			) {
+				AsyncImage(
+					modifier = Modifier.fillMaxSize(),
+					url = thumbnail.getUrl(api, maxWidth = 1280),
+					blurHash = thumbnail.blurHash,
+					aspectRatio = 16f / 9f,
+					scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
+				)
+				Box(Modifier.matchParentSize().playerGlassTexture())
+				Box(
+					Modifier
+						.matchParentSize()
+						.border(1.dp, Color(0x66FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+				)
+			}
 		}
 
 		// KFIN: the text block sits directly right of the preview (16dp gap
@@ -176,8 +213,9 @@ fun NextUpOverlay(
 
 		Column(
 			modifier = Modifier
-				.align(Alignment.Bottom),
-			horizontalAlignment = Alignment.End,
+				.align(Alignment.CenterVertically)
+				.weight(1f),
+			horizontalAlignment = Alignment.Start,
 		) {
 			Text(
 				text = stringResource(R.string.lbl_next_up),

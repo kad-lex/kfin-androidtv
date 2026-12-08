@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,6 +28,7 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 import org.jellyfin.androidtv.util.speech.SpeechRecognizerStatus
 import org.jellyfin.androidtv.util.speech.rememberSpeechRecognizer
 
@@ -89,7 +91,7 @@ fun SearchVoiceInput(
 
 		// KFIN: Obsidian capsule - surface fill, light-purple focus fill
 		val glassColors = IconButtonDefaults.colors(
-			containerColor = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground,
+			containerColor = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f),
 			contentColor = Color.White,
 			focusedContainerColor = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.focusedButtonFill,
 			focusedContentColor = Color(0xE6000000),
@@ -111,7 +113,10 @@ fun SearchVoiceInput(
 			enabled = recognizer.status !is SpeechRecognizerStatus.Unavailable &&
 				recognizer.status != SpeechRecognizerStatus.PermissionDenied(false),
 			colors = colors,
-			modifier = Modifier.onFocusChanged {
+			modifier = Modifier
+				.clip(IconButtonDefaults.Shape)
+				.playerGlassTexture()
+				.onFocusChanged {
 				// Stop on blur
 				if (!it.isFocused && recognizer.status is SpeechRecognizerStatus.Listening) recognizer.stopListening()
 			}

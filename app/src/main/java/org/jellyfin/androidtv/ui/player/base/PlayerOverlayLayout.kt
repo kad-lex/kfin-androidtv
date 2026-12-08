@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Brush
@@ -57,10 +59,17 @@ fun PlayerOverlayLayout(
 	// otherwise the release landed on the focused button and e.g. paused
 	// the video right as the panel appeared
 	val swallowKeyUp = remember { mutableStateOf<Key?>(null) }
+	val surfaceFocusRequester = remember { FocusRequester() }
+	LaunchedEffect(visibilityState.visible) {
+		if (!visibilityState.visible) {
+			surfaceFocusRequester.requestFocus()
+		}
+	}
 
 	Box(
 	modifier = modifier
 		.fillMaxSize()
+		.focusRequester(surfaceFocusRequester)
 		.focusable()
 		.onPreviewKeyEvent {
 			if (it.type == KeyEventType.KeyUp && swallowKeyUp.value == it.key) {
@@ -146,14 +155,6 @@ fun PlayerOverlayLayout(
 					// KFIN: wrap the content - the fixed 1/3 height clipped the
 					// capsule's action row (subtitles / audio / speed)
 					.wrapContentHeight()
-					.background(
-						brush = Brush.verticalGradient(
-							colors = listOf(
-								Color.Transparent,
-								Color.Black.copy(alpha = 0.8f),
-							)
-						)
-					)
 					.overscan()
 					.focusProperties {
 						// Hide overlay when focus is moved out by going up

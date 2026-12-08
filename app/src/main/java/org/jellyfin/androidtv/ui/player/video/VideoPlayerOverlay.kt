@@ -1,5 +1,10 @@
 package org.jellyfin.androidtv.ui.player.video
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
@@ -28,6 +33,19 @@ import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.baseItemFlow
 import org.koin.compose.koinInject
+import org.jellyfin.androidtv.ui.composable.rememberPlayerPositionInfo
+import org.jellyfin.androidtv.ui.playback.nextup.NextUpItemData
+import org.jellyfin.androidtv.ui.playback.nextup.NextUpOverlay
+import org.jellyfin.androidtv.ui.playback.VideoQueueManager
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.util.apiclient.itemImages
+import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.sdk.model.api.ImageType
+import androidx.compose.ui.platform.LocalContext
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * KFIN: fragment-level back bridge - ESC/remote Back reaching the activity's
@@ -36,6 +54,12 @@ import org.koin.compose.koinInject
  */
 object KfinPlayerBack {
 	var handler: (() -> Boolean)? = null
+}
+
+object KfinNextUpState {
+	var dismissed by mutableStateOf(false)
+	var showFinal by mutableStateOf(false)
+	var suppressed by mutableStateOf(false)
 }
 
 @Composable
@@ -94,7 +118,25 @@ fun VideoPlayerOverlay(
 	}
 
 	val entry by rememberQueueEntry(playbackManager)
-	val item = entry?.run { baseItemFlow.collectAsState(baseItem) }?.value
+	val entryItem = entry?.run { baseItemFlow.collectAsState(baseItem) }?.value
+	var lastItem by remember { mutableStateOf<org.jellyfin.sdk.model.api.BaseItemDto?>(null) }
+	androidx.compose.runtime.LaunchedEffect(entryItem) {
+		if (entryItem != null) lastItem = entryItem
+	}
+	val item = entryItem ?: lastItem
+	val positionInfo by rememberPlayerPositionInfo(playbackManager)
+	val api = koinInject<ApiClient>()
+	val videoQueueManager = koinInject<VideoQueueManager>()
+	val navigationRepository = koinInject<NavigationRepository>()
+	val context = LocalContext.current
+	androidx.compose.runtime.LaunchedEffect(item?.id) {
+		KfinNextUpState.dismissed = false
+		KfinNextUpState.showFinal = false
+		KfinNextUpState.suppressed = false
+	}
+	val remaining = positionInfo.duration - positionInfo.active
+	val nextUpVisible = item?.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE &&
+		KfinNextUpState.showFinal && !KfinNextUpState.dismissed
 
 	var swallowedBackUp by remember { mutableStateOf(false) }
 	Box(
@@ -165,6 +207,59 @@ fun VideoPlayerOverlay(
 					playbackManager = playbackManager,
 					modifier = Modifier.padding(bottom = 190.dp)
 				)
+			}
+		}
+
+		if (item != null) {
+			var nextEpisode by remember(item.id) { mutableStateOf<org.jellyfin.sdk.model.api.BaseItemDto?>(null) }
+			androidx.compose.runtime.LaunchedEffect(nextUpVisible, item.id) {
+				val seriesId = item.seriesId
+				if (nextUpVisible && seriesId != null) {
+					val adjacent = api.tvShowsApi.getEpisodes(
+						seriesId = seriesId,
+						adjacentTo = item.id,
+						isMissing = false,
+						limit = 3,
+					).content.items
+					val currentIndex = adjacent.indexOfFirst { it.id == item.id }
+					nextEpisode = adjacent.getOrNull(currentIndex + 1)
+				}
+			}
+			AnimatedVisibility(
+				visible = nextUpVisible && nextEpisode != null,
+				modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
+				enter = fadeIn() + slideInVertically { -it },
+				exit = fadeOut() + slideOutVertically { -it },
+			) {
+			val episode = nextEpisode ?: return@AnimatedVisibility
+			val nextItem = NextUpItemData(
+				baseItem = episode,
+				id = episode.id,
+				title = episode.getDisplayName(context),
+				thumbnail = episode.itemImages[ImageType.PRIMARY],
+				logo = null,
+			)
+			NextUpOverlay(
+				modifier = Modifier,
+				item = nextItem,
+				autoConfirm = true,
+				timerOverrideMillis = 10_000,
+				onCancel = {
+					KfinNextUpState.dismissed = true
+					KfinNextUpState.showFinal = false
+					navigationRepository.goBack()
+				},
+				onConfirm = {
+					val next = nextEpisode ?: return@NextUpOverlay
+					menuScope.launch {
+						videoQueueManager.setCurrentVideoQueue(listOf(next))
+						videoQueueManager.setCurrentMediaPosition(0)
+						KfinNextUpState.dismissed = true
+						KfinNextUpState.showFinal = false
+						navigationRepository.navigate(Destinations.videoPlayerNew(0), true)
+					}
+				},
+			)
 			}
 		}
 

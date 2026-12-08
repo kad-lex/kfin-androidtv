@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import org.jellyfin.design.Tokens
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 
 @Composable
 fun SettingsLayout(
@@ -31,7 +32,8 @@ fun SettingsLayout(
 				bottom = Tokens.Space.spaceMd
 			)
 			.clip(panelShape)
-			.background(Color(0xFF10141F))
+			.background(Color(0xFF10141F).copy(alpha = 0.8f))
+			.playerGlassTexture()
 			.border(width = 1.dp, color = Color(0x24FFFFFF), shape = panelShape)
 			.width(350.dp)
 			.height(490.dp)

@@ -180,6 +180,7 @@ fun Seekbar(
 						// only the first one landed
 						delay(1200.milliseconds)
 						onScrubbing(false)
+						delay(500.milliseconds)
 						progressOverride = null
 					}
 				}

@@ -1,213 +1,161 @@
 <p align="center">
 <img alt="KFIN" src="docs/kfin_logo.png" width="360"/>
 </p>
-<h3 align="center">Форк <a href="https://github.com/jellyfin/jellyfin-androidtv">Jellyfin Android TV</a> с переработанным интерфейсом</h3>
+
+<h3 align="center">Jellyfin для Android TV в стиле Obsidian</h3>
+<p align="center"><a href="#english">English below</a></p>
 
 ---
 
-KFIN — это Jellyfin для Android TV с полностью переосмысленным внешним видом: единый тёмный стиль без лишних подложек, акцентные цвета, взятые из постеров, полупрозрачный плеер и внимание к плавности работы на слабом железе.
+KFIN — независимо устанавливаемый форк [Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv) с интерфейсом на Jetpack Compose. Тёмная тема Obsidian объединяет главную, медиатеки, карточки контента, поиск и плеер: полупрозрачные панели, мягкие обводки, фиолетовые акценты и управление с ТВ-пульта.
 
-Пакет приложения — `org.kfin.androidtv`: устанавливается отдельно и не конфликтует с оригинальным Jellyfin.
+Пакет `org.kfin.androidtv` устанавливается отдельно и не заменяет оригинальный Jellyfin.
 
 ## Скриншоты
 
-<!-- СКРИН 1: главный экран (карусель + ряды) -->
 ![Главный экран](docs/screenshots/home.png)
-
-<!-- СКРИН 2: библиотека (сетка постеров, статус-бар с капсулами) -->
-![Библиотека](docs/screenshots/library.png)
-
-<!-- СКРИН 3: страница фильма/сериала (описание, кнопки, плашки) -->
-![Страница контента](docs/screenshots/details.png)
-
-<!-- СКРИН 4: сезоны/серии плашками с постерами -->
-![Сезоны и серии](docs/screenshots/seasons.png)
-
-<!-- СКРИН 5: страница актёра -->
-![Страница актёра](docs/screenshots/person.png)
-
-<!-- СКРИН 6: плеер с панелью управления -->
+![Медиатека](docs/screenshots/library.png)
+![Карточка контента](docs/screenshots/details.png)
+![Сериал и эпизоды](docs/screenshots/seasons.png)
+![Действия с эпизодом](docs/screenshots/episode.png)
 ![Плеер](docs/screenshots/player.png)
-
-<!-- СКРИН 7: меню плеера (качество/дорожки/субтитры) -->
 ![Меню плеера](docs/screenshots/player_menu.png)
+![Поиск и ТВ-клавиатура](docs/screenshots/search.png)
+![Онлайн-редактор изображений](docs/screenshots/images.png)
 
-## Ключевые особенности
+## Возможности
 
 ### Интерфейс
 
-- **Карусель на главном экране** — полноширокая лента рекомендуемого контента с кинематографичным бэкдропом: логотип тайтла, кнопка «Смотреть» и точечный индикатор страниц; под ней сразу ряд «Продолжить просмотр».
-- **Статус-бар без подложки** — капсулы библиотек, поиск, настройки, часы и пользователь прямо на фоне; в покое чёрные, при фокусе — статичное белое выделение с тёмным содержимым.
-- **Карточки** — белая обводка в покое, акцентный цвет постера при фокусе, кружок воспроизведения по центру; бейджи количества серий и индикации просмотра с 90% непрозрачности.
-- **Страница контента** — серии и сезоны плашками: название слева, описание в две строки с многоточием (плашка не растягивается), портретный постер со скруглением справа.
-- **Страница актёра** — фото фиксированного размера со скруглением, имя справа от фото; сетка актёров 6 в ряд.
-- **Единая геометрия** — заголовок, описание, кнопки, списки и сетки выровнены по общей границе 28dp на всех страницах.
-- **Меню в едином стиле** — чёрные с мягким контуром: настройки, сортировка, контекстное меню (удержание OK), выбор внешнего плеера; без затемнения фона.
+- **Главная** — фон выбранного контента, компактный заголовок без подложки, тень текста и светящийся прогресс просмотра. Незаполненные места в ряду дополняются последними добавленными фильмами.
+- **Медиатеки** — фильмы, сериалы, музыка, коллекции и избранное в единой сетке постеров. Сортировка по алфавиту, а внутри франшиз — по дате выхода.
+- **Карточки контента** — описание, актёры, воспроизведение, внешний плеер, избранное и отметка просмотра. Сезоны и эпизоды открываются внутри карточки сериала.
+- **Obsidian** — полупрозрачные капсулы, матовая текстура, мягкие обводки, тени и анимированное выделение.
+- **Поиск** — результаты по типам контента, голосовой ввод и встроенная ТВ-клавиатура с русской и английской раскладками.
+
+### Изображения медиа
+
+- Онлайн-поиск постеров, фонов, логотипов и эскизов через провайдеры, настроенные на сервере.
+- Предпросмотр, источник, разрешение и язык каждого варианта.
+- Фильтр по языку с использованием настроек медиатеки сервера; доступны все найденные языки.
+- Выбранное изображение сохраняется на сервере и применяется для всех клиентов.
 
 ### Плеер
 
-- Чёрная панель у нижнего края экрана, все элементы с **60% непрозрачности** (логотип — без прозрачности).
-- Верхний ряд: перемотка, воспроизведение, время; нижний ряд: дорожки, субтитры, качество, скорость, масштаб — кнопки-капсулы с инверсией иконки при фокусе.
-- Название и время над прогресс-баром; меню качества/дорожек/субтитров открываются над панелью фиксированными ячейками.
-- Встроенный движок — **ExoPlayer (Media3)**; внешние плееры (VLC, MX Player, mpv, Vimu) поддерживаются через отдельную кнопку.
-
-### Производительность
-
-- Не более 2 параллельных декодов изображений (Coil) — скролл сеток без пропусков кадров на слабых ТВ-боксах.
-- Memory cache зафиксирован на 25% хипа (без автоурезания на low-RAM устройствах).
-- Серверное уменьшение картинок: бэкдропы до 1920px, превью до 1280px, логотипы до 640px — без 4K-оригиналов.
-- Блюр фона заменён акцентной заливкой, у карточек нет теней и зума — только анимация обводки.
-- Релизные сборки: R8 + сжатие ресурсов (~30 МБ APK).
-
-### Платформа
-
-- minSdk 23 (Android 6+), целевая платформа — Android 11 и новее, приоритет — ТВ-боксы.
-- Совместимость с сервером Jellyfin 10.9+.
+- Полупрозрачная панель Obsidian с прогрессом, перемоткой, качеством, скоростью, аудио и субтитрами.
+- **Direct Play** исходного видео без принудительного транскодирования.
+- Выбранные аудиодорожка и субтитры сохраняются между сериями одного сериала.
+- Экран **«Очередное»** после завершения эпизода: следующая по порядку серия, таймер 10 секунд и отмена перехода.
+- Встроенный **ExoPlayer (Media3)** и поддержка внешних плееров.
 
 ## Установка
 
-Скачайте APK из раздела [Releases](https://github.com/kad-lex/kfin-androidtv/releases) и установите на устройство. Для обновлений используется тот же пакет — новые версии ставятся поверх.
+Скачайте APK из раздела [Releases](https://github.com/kad-lex/kfin-androidtv/releases) и установите его на ТВ или ТВ-бокс. Обновления устанавливаются поверх той же версии пакета.
 
-## Patch notes
+## Текущий пререлиз
 
-### v0.2.0-rc.2 (pre-release) — первый публичный пререлиз
+### v0.2.0-rc.49
 
-**Интерфейс**
-- Статус-бар: капсулы библиотек, часы и пользователь без подложки, статичное белое выделение.
-- Карточки: обводка с акцентом постера при фокусе, кружок воспроизведения, бейджи 90% непрозрачности.
-- Страница контента: список серий/сезонов плашками с портретными постерами, описание с многоточием.
-- Страница актёра: фиксированное фото со скруглением, имя справа от фото.
-- Сетка актёров 6 в ряд, выравнивание всего по общей границе 28dp.
-- Плеер: чёрная панель у нижнего края, элементы с 60% непрозрачности (кроме логотипа), кнопки-капсулы, меню над панелью.
-- Меню в едином стиле: чёрные с мягким контуром, без затемнения фона.
+- Обновлённый интерфейс Obsidian на Compose для главной, медиатек, карточек, поиска и плеера.
+- Онлайн-редактор изображений с фильтрацией по языку.
+- Собственная ТВ-клавиатура и новая компоновка главной.
+- Исправлены Direct Play, продолжение с сохранённой позиции и переход к следующей серии.
+- Исправлены отметки просмотра, выбор следующего эпизода и сохранение аудио/субтитров сериала.
+- Улучшены навигация с пульта, фокус и оформление меню.
 
-**Производительность**
-- Coil: не более 2 параллельных декодов, memory cache 25% хипа.
-- Серверное уменьшение картинок: бэкдропы 1920, превью 1280, логотипы 640.
-- Плеер: стилизация кнопок только при смене состава (без обходов дерева на каждый кадр).
+## Сборка
 
-**Исправления**
-- Имя актёра больше не обрезается за фото; у всех актёров одинаковый размер фото.
-- Постеры в плашках сезонов получили видимое скругление (портретный слот с заполнением).
-- Навигация по сетке актёров: движение строго по строкам/столбцам, без диагоналей.
-
-### v0.2.0-rc.3 (pre-release)
-
-- Исправлен краш плеера при переходах (`Fragment ... has already been destroyed`).
-- «Проверить обновления» в Настройки → О приложении (открывает страницу релизов на GitHub).
-- README со скриншотами и описанием.
-
-## Сборка из исходников
+Требования: JDK 21 и Android SDK.
 
 ```bash
-# debug
+# Debug
 ./gradlew :app:assembleDebug -Pjellyfin.version=0.2.0
 
-# release (нужен keystore, см. signingConfigs в app/build.gradle.kts)
+# Release (требуется keystore, см. signingConfigs в app/build.gradle.kts)
 ./gradlew :app:assembleRelease -Pjellyfin.version=0.2.0
 ```
 
-Требования: JDK 21, Android SDK.
+## Платформа и лицензия
 
-## Благодарности и лицензия
-
-KFIN основан на [Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv) и наследует его лицензию [GPL 2.0](LICENSE). Вся команда Jellyfin — авторам апстрима.
+- Android 6.0+ (`minSdk 23`), прежде всего Android TV и ТВ-боксы.
+- Jellyfin Server 10.9+.
+- KFIN основан на Jellyfin Android TV и распространяется по лицензии [GPL 2.0](LICENSE).
 
 ---
 
-<h3 align="center">English</h3>
+<a id="english"></a>
+<h3 align="center">Jellyfin for Android TV with the Obsidian interface</h3>
 
-KFIN is Jellyfin for Android TV with a completely reimagined look: a unified dark style without unnecessary backdrops, accent colors taken from posters, a translucent player, and a focus on smooth performance on low-end hardware.
+KFIN is an independently installable fork of [Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv), rebuilt with Jetpack Compose. The Obsidian dark theme brings the home screen, libraries, media cards, search and player together with translucent panels, soft outlines, purple accents and TV remote navigation.
 
-The application package is `org.kfin.androidtv`: it installs separately and does not conflict with the original Jellyfin app.
+The `org.kfin.androidtv` package installs separately and does not replace the original Jellyfin app.
 
 ## Screenshots
 
 ![Home screen](docs/screenshots/home.png)
 ![Library](docs/screenshots/library.png)
-![Details page](docs/screenshots/details.png)
-![Seasons and episodes](docs/screenshots/seasons.png)
-![Person page](docs/screenshots/person.png)
+![Media card](docs/screenshots/details.png)
+![Series and episodes](docs/screenshots/seasons.png)
+![Episode actions](docs/screenshots/episode.png)
 ![Player](docs/screenshots/player.png)
 ![Player menu](docs/screenshots/player_menu.png)
+![Search and TV keyboard](docs/screenshots/search.png)
+![Online image editor](docs/screenshots/images.png)
 
-## Key features
+## Features
 
 ### Interface
 
-- **Home screen carousel** — a full-width strip of featured content with a cinematic backdrop: title logo, a "Watch" button, and a dotted page indicator; the "Continue Watching" row sits right below it.
-- **Backdrop-free status bar** — library capsules, search, settings, clock and user straight on the background; black at rest, static white highlight with dark content on focus.
-- **Cards** — white outline at rest, poster accent color on focus, centered play bubble; episode-count and watched badges at 90% opacity.
-- **Details page** — episodes and seasons as pills: title on the left, two-line description with ellipsis (the pill never stretches), rounded portrait poster on the right.
-- **Person page** — fixed-size rounded photo with the name at its right edge; a 6-per-row cast grid.
-- **Unified geometry** — title, description, buttons, lists and grids all share the same 28dp edge on every page.
-- **Consistent menus** — black with a soft outline: settings, sorting, context menu (long-press OK), external player picker; no background dimming.
+- **Home** — focused-item backdrop, a compact title without a panel, text shadows and a glowing watch-progress bar. Empty slots are filled with recently added movies.
+- **Libraries** — movies, series, music, collections and favorites in a consistent poster grid. Alphabetical sorting with release-date ordering within a franchise.
+- **Media cards** — details, cast, playback, external player, favorites and watched state. Seasons and episodes live inside the series card.
+- **Obsidian** — translucent capsules, a matte texture, soft outlines, shadows and animated focus states.
+- **Search** — grouped results, voice input and a built-in TV keyboard with Russian and English layouts.
+
+### Media images
+
+- Find posters, backdrops, logos and thumbnails online through the providers configured on the server.
+- Preview each candidate with its source, dimensions and language.
+- Filter by language using the server library preference, or browse every available language.
+- Applying an image saves it on the server for every client.
 
 ### Player
 
-- Black panel at the bottom edge of the screen, all elements at **60% opacity** (the logo stays opaque).
-- Top row: rewind, play/pause, fast-forward, time; bottom row: audio tracks, subtitles, quality, speed, zoom — capsule buttons with icon inversion on focus.
-- Title and time above the progress bar; quality/track/subtitle menus open above the panel with fixed-size cells.
-- Built-in engine — **ExoPlayer (Media3)**; external players (VLC, MX Player, mpv, Vimu) are supported via a dedicated button.
-
-### Performance
-
-- At most 2 parallel image decodes (Coil) — grid scrolling without dropped frames on weak TV boxes.
-- Memory cache pinned at 25% of the heap (no auto-shrinking on low-RAM devices).
-- Server-side image scaling: backdrops down to 1920px, thumbnails to 1280px, logos to 640px — no 4K originals.
-- Background blur replaced with an accent fill; no card shadows or zoom — border animation only.
-- Release builds: R8 + resource shrinking (~30 MB APK).
-
-### Platform
-
-- minSdk 23 (Android 6+), target platform — Android 11 and newer, with a focus on TV boxes.
-- Compatible with Jellyfin server 10.9+.
+- A translucent Obsidian control panel with progress, seeking, quality, speed, audio and subtitles.
+- **Direct Play** of the original video without forced transcoding.
+- Audio and subtitle selections are retained across episodes of the same series.
+- **Next Up** after an episode finishes: the immediately following episode, a 10-second timer and a cancel action.
+- Built-in **ExoPlayer (Media3)** and external player support.
 
 ## Installation
 
-Download the APK from the [Releases](https://github.com/kad-lex/kfin-androidtv/releases) section and install it on your device. Updates install on top using the same package.
+Download the APK from [Releases](https://github.com/kad-lex/kfin-androidtv/releases) and install it on your TV or TV box. Updates install over the existing package.
 
-## Patch notes
+## Current pre-release
 
-### v0.2.0-rc.3 (pre-release)
+### v0.2.0-rc.49
 
-- Fixed a player crash on transitions (`Fragment ... has already been destroyed`).
-- "Check for updates" in Settings → About (opens the GitHub releases page).
-- README with screenshots and description.
+- Updated Compose/Obsidian interface across home, libraries, media cards, search and the player.
+- Online image editor with language filtering.
+- Built-in TV keyboard and a refreshed home layout.
+- Fixed Direct Play, resume position and next-episode transitions.
+- Fixed watched reporting, next-episode selection and series audio/subtitle persistence.
+- Improved remote navigation, focus handling and menu styling.
 
-### v0.2.0-rc.2 (pre-release) — first public pre-release
+## Building
 
-**Interface**
-- Status bar: library capsules, clock and user without backdrops, static white highlight.
-- Cards: poster accent outline on focus, play bubble, 90%-opacity badges.
-- Details page: episodes/seasons list as pills with portrait posters, ellipsis description.
-- Person page: fixed-size rounded photo, name at the photo's right edge.
-- 6-per-row cast grid, everything aligned to the common 28dp edge.
-- Player: black panel at the bottom edge, 60% opacity elements (except the logo), capsule buttons, menus above the panel.
-- Consistent menus: black with a soft outline, no background dimming.
-
-**Performance**
-- Coil: max 2 parallel decodes, memory cache at 25% heap.
-- Server-side image scaling: backdrops 1920, thumbnails 1280, logos 640.
-- Player: buttons restyled only when the layout structure changes (no per-frame tree walks).
-
-**Fixes**
-- Actor names no longer clipped behind the photo; all actors get the same photo size.
-- Season pill posters got visible rounding (portrait slot with fill).
-- Cast grid navigation: strictly row/column movement, no diagonals.
-
-## Building from source
+Requirements: JDK 21 and the Android SDK.
 
 ```bash
-# debug
+# Debug
 ./gradlew :app:assembleDebug -Pjellyfin.version=0.2.0
 
-# release (a keystore is required, see signingConfigs in app/build.gradle.kts)
+# Release (a keystore is required; see signingConfigs in app/build.gradle.kts)
 ./gradlew :app:assembleRelease -Pjellyfin.version=0.2.0
 ```
 
-Requirements: JDK 21, Android SDK.
+## Platform and license
 
-## Credits and license
-
-KFIN is based on [Jellyfin Android TV](https://github.com/jellyfin/jellyfin-androidtv) and inherits its [GPL 2.0](LICENSE) license. All credit for the upstream goes to the Jellyfin team.
+- Android 6.0+ (`minSdk 23`), focused on Android TV and TV boxes.
+- Jellyfin Server 10.9+.
+- KFIN is based on Jellyfin Android TV and is distributed under the [GPL 2.0](LICENSE) license.

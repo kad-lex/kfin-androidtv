@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.ui.base.list
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -28,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
+import org.jellyfin.androidtv.ui.home.compose.ObsidianTheme
 import org.jellyfin.androidtv.ui.home.compose.accentGlowOutside
 
 object ListControlDefaults {
@@ -64,6 +69,11 @@ fun ListControl(
 	val pressed by interactionSource.collectIsPressedAsState()
 
 	val active = enabled && (focused || pressed)
+	val focusProgress by animateFloatAsState(
+		targetValue = if (active) 1f else 0f,
+		animationSpec = tween(280, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+		label = "listFocusCrossfade",
+	)
 	val backgroundColor = when {
 		!enabled -> colors.containerColor
 		active -> colors.focusedContainerColor
@@ -79,6 +89,7 @@ fun ListControl(
 					val phase = (now % periodNs.toLong()) / periodNs
 					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
 				}
+				kotlinx.coroutines.delay(33)
 			}
 		} else {
 			breath.floatValue = 1f
@@ -90,16 +101,21 @@ fun ListControl(
 			.fillMaxWidth()
 			// KFIN: item height matches the watch button
 			.padding(vertical = 6.dp)
-			.accentGlowOutside(if (active) Color(0xFF8B5CF6) else null, breath.floatValue * 0.441f, 16.dp)
+			.accentGlowOutside(if (active) Color(0xFF8B5CF6) else null, breath.floatValue * 0.8f * focusProgress, 16.dp)
 			.background(backgroundColor, controlShape)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {
 		// KFIN: selection is a 2dp purple outline (same as the home strip)
-		if (active) {
+		if (focusProgress > 0f) {
 			Box(
 				modifier = Modifier
 					.matchParentSize()
-					.border(2.dp, Color(0xFF8B5CF6), controlShape)
+					.graphicsLayer {
+						alpha = focusProgress
+						scaleX = 0.92f + 0.08f * focusProgress
+						scaleY = 0.92f + 0.08f * focusProgress
+					}
+					.border(2.dp, Color(0xFF8B5CF6).copy(alpha = 0.8f), controlShape)
 			)
 		}
 		val headingColor = JellyfinTheme.colorScheme.listHeadline

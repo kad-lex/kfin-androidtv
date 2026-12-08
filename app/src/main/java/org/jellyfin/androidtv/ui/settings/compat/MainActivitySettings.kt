@@ -3,6 +3,10 @@ package org.jellyfin.androidtv.ui.settings.compat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus
 import org.jellyfin.androidtv.ui.navigation.ProvideRouter
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsDialog
@@ -14,11 +18,18 @@ import org.koin.compose.viewmodel.koinActivityViewModel
 fun MainActivitySettings() {
 	val viewModel = koinActivityViewModel<SettingsViewModel>()
 	val visible by viewModel.visible.collectAsState()
+	val scope = rememberCoroutineScope()
 
 	ProvideRouter(routes, Routes.MAIN) {
 		SettingsDialog(
 			visible = visible,
-			onDismissRequest = { viewModel.hide() }
+			onDismissRequest = {
+				viewModel.hide()
+				scope.launch {
+					delay(300)
+					CatalogBarFocus.focusSettings()
+				}
+			}
 		) {
 			SettingsRouterContent()
 		}

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -61,9 +63,11 @@ import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.home.compose.HomeTokens
 import org.jellyfin.androidtv.ui.home.compose.KfinMovieDialogHost
 import org.jellyfin.androidtv.ui.home.compose.accentGlow
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
+import org.jellyfin.androidtv.ui.search.composable.KfinSearchKeyboard
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.extractAccentColorFromUrl
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -101,6 +105,11 @@ class SearchFragment : Fragment() {
 
 		// KFIN: modal card navigation stack, same as the library pages
 		var dialogStack by remember { mutableStateOf<List<UUID>>(emptyList()) }
+		var keyboardVisible by remember { mutableStateOf(false) }
+		androidx.activity.compose.BackHandler(enabled = keyboardVisible) {
+			keyboardVisible = false
+			textInputFocusRequester.requestFocus()
+		}
 
 		val results by viewModel.searchResultsFlow.collectAsStateWithLifecycle()
 
@@ -165,15 +174,37 @@ class SearchFragment : Fragment() {
 							viewModel.searchDebounced(query.text)
 						},
 						onQuerySubmit = {
+							keyboardVisible = false
 							viewModel.searchImmediately(query.text)
 							// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
 							// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
 							resultFocusRequester.requestFocus()
 						},
+						onKeyboardRequest = { keyboardVisible = true },
 						modifier = Modifier
 							.weight(1f)
 							.focusRequester(textInputFocusRequester),
 					)
+				}
+
+				if (keyboardVisible) {
+					Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+						KfinSearchKeyboard(
+							onText = {
+								query = query.copy(text = query.text + it)
+								viewModel.searchDebounced(query.text)
+							},
+							onBackspace = {
+								query = query.copy(text = query.text.dropLast(1))
+								viewModel.searchDebounced(query.text)
+							},
+							onSubmit = {
+								keyboardVisible = false
+								viewModel.searchImmediately(query.text)
+								resultFocusRequester.requestFocus()
+							},
+						)
+					}
 				}
 
 				val nonEmptyGroups = results.filter { it.items.isNotEmpty() }
@@ -273,6 +304,7 @@ private fun SearchResultCard(
 					scaleY = scale
 				}
 				.accentGlow(accent, if (focused) 1f else 0f)
+				.shadow(6.dp, RoundedCornerShape(HomeTokens.cardRadius))
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
 				.background(HomeTokens.surface),
 		) {
@@ -285,6 +317,7 @@ private fun SearchResultCard(
 					modifier = Modifier.fillMaxSize(),
 				)
 			}
+			Box(modifier = Modifier.matchParentSize().playerGlassTexture())
 			// KFIN: the ring lives in an overlay ON TOP of the poster
 			Box(
 				modifier = Modifier

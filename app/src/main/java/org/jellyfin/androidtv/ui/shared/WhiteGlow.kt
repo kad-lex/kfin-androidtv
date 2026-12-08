@@ -68,7 +68,7 @@ fun Modifier.innerGlowFade(
 ): Modifier = drawWithContent {
 	drawContent()
 
-	val layers = 14
+	val layers = 8
 	val stepPx = width.toPx() / layers
 	val cornerPx = cornerRadius.toPx()
 

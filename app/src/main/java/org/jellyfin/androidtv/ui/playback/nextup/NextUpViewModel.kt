@@ -15,6 +15,8 @@ import org.jellyfin.androidtv.util.apiclient.parentImages
 import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.ImageType
 
@@ -22,6 +24,7 @@ class NextUpViewModel(
 	private val context: Context,
 	private val api: ApiClient,
 	private val userPreferences: UserPreferences,
+	private val videoQueueManager: VideoQueueManager,
 ) : ViewModel() {
 	private val _item = MutableStateFlow<NextUpItemData?>(null)
 	val item: StateFlow<NextUpItemData?> = _item
@@ -38,7 +41,19 @@ class NextUpViewModel(
 	}
 
 	fun playNext() {
-		_state.value = NextUpState.PLAY_NEXT
+		viewModelScope.launch {
+			val current = _item.value?.baseItem
+			val seriesId = current?.seriesId
+			if (seriesId != null) {
+				val response = api.tvShowsApi.getNextUp(seriesId = seriesId, limit = 1)
+				val next = response.content.items.firstOrNull()
+				if (next != null) {
+					videoQueueManager.setCurrentVideoQueue(listOf(next))
+					videoQueueManager.setCurrentMediaPosition(0)
+				}
+			}
+			_state.value = NextUpState.PLAY_NEXT
+		}
 	}
 
 	fun close() {

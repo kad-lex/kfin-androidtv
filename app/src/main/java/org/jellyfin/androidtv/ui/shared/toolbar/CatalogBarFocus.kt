@@ -33,6 +33,15 @@ object CatalogBarFocus {
 	// KFIN: status bar geometry for drop-down panels (settings, sort, ...)
 	var settingsButtonCenterX = -1f
 	var settingsButtonBottomY = -1f
+	private var focusSettingsAction: Runnable? = null
+
+	fun setSettingsFocusAction(action: Runnable?) {
+		focusSettingsAction = action
+	}
+
+	fun focusSettings() {
+		focusSettingsAction?.run()
+	}
 
 	// KFIN: focuses the tab of the library currently on screen (falls back to home)
 	private var focusTabAction: Runnable? = null

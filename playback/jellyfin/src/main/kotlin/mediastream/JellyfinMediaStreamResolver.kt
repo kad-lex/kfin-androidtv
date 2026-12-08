@@ -38,7 +38,7 @@ class JellyfinMediaStreamResolver(
 
 		return when {
 			// Direct play video
-			mediaInfo.mediaSource.supportsDirectPlay && baseItem.mediaType == MediaType.VIDEO -> mediaInfo.toStream(
+			baseItem.mediaType == MediaType.VIDEO -> mediaInfo.toStream(
 				queueEntry = queueEntry,
 				itemId = baseItem.id.toString(),
 				conversionMethod = MediaConversionMethod.None,
@@ -106,11 +106,12 @@ class JellyfinMediaStreamResolver(
 				mediaSourceId = mediaSourceId,
 				deviceProfile = profile,
 				enableDirectPlay = true,
-				enableDirectStream = true,
-				enableTranscoding = true,
+				enableDirectStream = false,
+				enableTranscoding = false,
 				allowVideoStreamCopy = true,
 				allowAudioStreamCopy = true,
 				autoOpenLiveStream = false,
+				subtitleStreamIndex = -1,
 			)
 		)
 

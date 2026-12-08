@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -65,12 +66,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
+import androidx.compose.ui.draw.shadow
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
@@ -83,6 +87,7 @@ import org.jellyfin.androidtv.util.apiclient.JellyfinImageSource
 import org.jellyfin.androidtv.ui.shared.extractAccentColorFromUrl
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemBackdropImages
+import org.jellyfin.androidtv.util.apiclient.parentBackdropImages
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
 import org.jellyfin.sdk.api.client.ApiClient
@@ -163,6 +168,56 @@ fun KfinHomeScreen() {
 
 	var continueItems by remember { mutableStateOf<List<HomeContinueItem>>(emptyList()) }
 	var focusedItem by remember { mutableStateOf<HomeContinueItem?>(null) }
+	var dialogStack by remember { mutableStateOf<List<UUID>>(emptyList()) }
+
+	fun mapItem(item: BaseItemDto): HomeContinueItem? {
+		val isEpisode = item.type == BaseItemKind.EPISODE
+		val poster = if (isEpisode) {
+			item.parentImages[SdkImageType.PRIMARY]
+				?: item.seriesId?.let { sid ->
+					item.seriesPrimaryImageTag?.let { tag ->
+						JellyfinImage(sid, JellyfinImageSource.SERIES, SdkImageType.PRIMARY, tag, null, null, null)
+					}
+				}
+				?: item.itemImages[SdkImageType.PRIMARY]
+		} else {
+			item.itemImages[SdkImageType.PRIMARY]
+		} ?: return null
+		val backdrop = if (isEpisode) item.parentBackdropImages.firstOrNull() else null
+			?: item.itemImages[SdkImageType.BACKDROP]
+			?: item.itemBackdropImages.firstOrNull()
+			?: item.parentImages[SdkImageType.BACKDROP]
+			?: item.itemImages[SdkImageType.THUMB]
+			?: item.parentImages[SdkImageType.THUMB]
+		val title = if (isEpisode) item.seriesName ?: item.name.orEmpty() else item.name.orEmpty()
+		val subtitle = if (isEpisode) {
+			val s = item.parentIndexNumber
+			val e = item.indexNumber
+			if (s != null && e != null) "S$s:E$e" else ""
+		} else {
+			item.productionYear?.toString() ?: ""
+		}
+		val total = item.runTimeTicks
+		val position = item.userData?.playbackPositionTicks ?: 0L
+		val progress = if (total != null && total > 0) (position.toFloat() / total).coerceIn(0f, 1f) else 0f
+		return HomeContinueItem(
+			id = item.id,
+			title = title,
+			subtitle = subtitle,
+			rating = item.communityRating,
+			posterUrl = poster.getUrl(api, maxWidth = 320),
+			blurHash = poster.blurHash,
+			backdropUrl = backdrop?.getUrl(api, maxWidth = 1920),
+			backdropBlurHash = backdrop?.blurHash,
+			progress = progress,
+			isEpisode = isEpisode,
+			overview = item.overview.orEmpty(),
+			genres = item.genres.orEmpty(),
+			positionTicks = position,
+			runtimeTicks = total ?: 0L,
+			baseItem = item,
+		)
+	}
 
 	// KFIN: the only content row - continue watching, 2:3 posters; retried a
 	// few times so a flaky connection right after login doesn't leave it empty
@@ -183,62 +238,27 @@ fun KfinHomeScreen() {
 						enableTotalRecordCount = false,
 					)
 				) }
-				continueItems = response.content.items.orEmpty().mapNotNull { item ->
-					val isEpisode = item.type == BaseItemKind.EPISODE
-					// KFIN: movies use their own poster; episodes use the SEASON
-					// poster, falling back to the SERIES poster
-					val poster = if (isEpisode) {
-						item.parentImages[SdkImageType.PRIMARY]
-							?: item.seriesId?.let { sid ->
-								item.seriesPrimaryImageTag?.let { tag ->
-									JellyfinImage(
-										item = sid,
-										source = JellyfinImageSource.SERIES,
-										type = SdkImageType.PRIMARY,
-										tag = tag,
-										blurHash = null,
-										aspectRatio = null,
-										index = null,
-									)
-								}
-							}
-							?: item.itemImages[SdkImageType.PRIMARY]
-					} else {
-						item.itemImages[SdkImageType.PRIMARY]
-					} ?: return@mapNotNull null
-					// KFIN: fullscreen background - the item's own backdrop, for
-					// episodes their still falls back to the parent's art
-					val backdrop = item.itemBackdropImages.firstOrNull()
-						?: item.parentImages[SdkImageType.THUMB]
-					val title = if (isEpisode) item.seriesName ?: item.name.orEmpty() else item.name.orEmpty()
-					val subtitle = if (isEpisode) {
-						val s = item.parentIndexNumber
-						val e = item.indexNumber
-						if (s != null && e != null) "S$s:E$e" else ""
-					} else {
-						item.productionYear?.toString() ?: ""
+				continueItems = response.content.items.orEmpty().mapNotNull(::mapItem)
+				if (continueItems.size < 8) {
+					val latest = withContext(Dispatchers.IO) {
+						api.itemsApi.getItems(
+							GetItemsRequest(
+								includeItemTypes = setOf(BaseItemKind.MOVIE),
+								sortBy = setOf(ItemSortBy.DATE_CREATED),
+								sortOrder = setOf(SortOrder.DESCENDING),
+								limit = 16,
+								recursive = true,
+								enableImageTypes = setOf(SdkImageType.PRIMARY, SdkImageType.BACKDROP, SdkImageType.THUMB),
+								fields = setOf(ItemFields.OVERVIEW),
+								enableTotalRecordCount = false,
+							)
+						)
 					}
-					val total = item.runTimeTicks
-					val position = item.userData?.playbackPositionTicks ?: 0L
-					val progress = if (total != null && total > 0)
-						(position.toFloat() / total).coerceIn(0f, 1f) else 0f
-					HomeContinueItem(
-						id = item.id,
-						title = title,
-						subtitle = subtitle,
-						rating = item.communityRating,
-						posterUrl = poster.getUrl(api, maxWidth = 320),
-						blurHash = poster.blurHash,
-						backdropUrl = backdrop?.getUrl(api, maxWidth = 1920),
-						backdropBlurHash = backdrop?.blurHash,
-						progress = progress,
-						isEpisode = isEpisode,
-						overview = item.overview.orEmpty(),
-						genres = item.genres.orEmpty(),
-						positionTicks = position,
-						runtimeTicks = total ?: 0L,
-						baseItem = item,
-					)
+					val existingIds = continueItems.mapTo(HashSet()) { it.id }
+					continueItems = continueItems + latest.content.items.orEmpty()
+						.filter { it.id !in existingIds }
+						.mapNotNull(::mapItem)
+						.take(8 - continueItems.size)
 				}
 			} catch (e: Exception) {
 				Timber.e(e, "KFIN home: failed to load continue watching (attempt $attempt)")
@@ -314,8 +334,8 @@ fun KfinHomeScreen() {
 				HomeContinueRow(
 					title = stringResource(R.string.lbl_continue_watching),
 					items = continueItems,
-					// KFIN: long press opens the details page instead
-					onDetails = { navigationRepository.navigate(Destinations.itemDetails(it.id)) },
+					// KFIN: long press opens the Compose media card; episodes open their series
+					onDetails = { dialogStack = listOf(it.baseItem.seriesId ?: it.id) },
 					// KFIN: a click starts playback right away (resuming from the
 					// saved position) - fewer clicks to the content
 					onOpen = { item ->
@@ -338,7 +358,9 @@ fun KfinHomeScreen() {
 				// KFIN: movies/series/collections open the Compose library page,
 				// music keeps the legacy browse for now
 				val view = tab.view
-				if (view != null && (view.collectionType == CollectionType.MOVIES || view.collectionType == CollectionType.TVSHOWS || view.collectionType == CollectionType.BOXSETS || view.collectionType == CollectionType.MUSIC)) {
+				if (tab.id == "favorites" && view != null) {
+					navigationRepository.navigate(Destinations.kfinLibrary(view))
+				} else if (view != null && (view.collectionType == CollectionType.MOVIES || view.collectionType == CollectionType.TVSHOWS || view.collectionType == CollectionType.BOXSETS || view.collectionType == CollectionType.MUSIC)) {
 					navigationRepository.navigate(Destinations.kfinLibrary(view))
 				} else {
 					view?.let { itemLauncher.launchUserView(it) }
@@ -352,6 +374,14 @@ fun KfinHomeScreen() {
 				}
 			},
 			modifier = Modifier.align(Alignment.TopCenter),
+		)
+
+		KfinMovieDialogHost(
+			itemId = dialogStack.lastOrNull(),
+			stack = dialogStack,
+			onClose = { dialogStack = dialogStack.dropLast(1) },
+			onCloseAll = { dialogStack = emptyList() },
+			onOpenItem = { dialogStack = dialogStack + it },
 		)
 	}
 }
@@ -368,11 +398,16 @@ fun buildHomeTabs(views: Collection<BaseItemDto>): List<HomeTab> {
 		tabs.add(HomeTab("series", R.string.lbl_tv_series, R.drawable.ic_tv, it))
 	}
 	views.firstOrNull { it.collectionType == CollectionType.MUSIC }?.let {
-		tabs.add(HomeTab("music", R.string.kfin_home_tab_music, R.drawable.ic_music_album, it))
+		tabs.add(HomeTab("music", R.string.kfin_home_tab_music, R.drawable.ic_music_note, it))
 	}
 	views.firstOrNull { it.collectionType == CollectionType.BOXSETS }?.let {
-		tabs.add(HomeTab("collections", R.string.lbl_collections, R.drawable.ic_folder, it))
+		tabs.add(HomeTab("collections", R.string.lbl_collections, R.drawable.ic_collections, it))
 	}
+	tabs.add(HomeTab("favorites", R.string.lbl_favorites, R.drawable.ic_heart, BaseItemDto(
+		id = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+		name = "Избранное",
+		type = BaseItemKind.FOLDER,
+	)))
 	return tabs
 }
 
@@ -420,8 +455,15 @@ fun HomeHeader(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			HomeRoundButton(iconRes = R.drawable.ic_search, label = stringResource(R.string.lbl_search), onClick = onSearch)
+			val settingsFocusRequester = remember { FocusRequester() }
+			DisposableEffect(Unit) {
+				org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.setSettingsFocusAction {
+					settingsFocusRequester.requestFocus()
+				}
+				onDispose { org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.setSettingsFocusAction(null) }
+			}
 			// KFIN: the settings dialog anchors itself under this button
-			Box(modifier = Modifier.onGloballyPositioned {
+			Box(modifier = Modifier.focusRequester(settingsFocusRequester).onGloballyPositioned {
 				org.jellyfin.androidtv.ui.shared.toolbar.CatalogBarFocus.settingsButtonBottomY = it.boundsInRoot().bottom
 			}) {
 				HomeRoundButton(iconRes = R.drawable.ic_settings, label = stringResource(R.string.lbl_settings), onClick = onSettings)
@@ -436,6 +478,7 @@ fun HomeTabButton(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
 	Box(
 		modifier = Modifier
 			.onFocusChanged { focused = it.hasFocus }
@@ -450,16 +493,6 @@ fun HomeTabButton(
 					tint = if (focused) HomeTokens.text else HomeTokens.textSecondary,
 					modifier = Modifier.size(13.dp),
 				)
-				tab.labelRes?.let { labelRes ->
-					Spacer(Modifier.width(5.dp))
-					Text(
-						text = stringResource(labelRes),
-						color = if (focused) HomeTokens.text else HomeTokens.textSecondary,
-						fontSize = 13.sp,
-						fontWeight = FontWeight.Medium,
-						style = TextStyle(shadow = HomeTokens.textShadow),
-					)
-				}
 			}
 			Spacer(Modifier.height(5.dp))
 		}
@@ -469,8 +502,14 @@ fun HomeTabButton(
 					.align(Alignment.BottomCenter)
 					.fillMaxWidth()
 					.height(2.dp)
+					.graphicsLayer {
+						alpha = focusProgress
+						scaleX = 0.92f + 0.08f * focusProgress
+						scaleY = 0.92f + 0.08f * focusProgress
+					}
+					.accentGlowOutside(if (focused) HomeTokens.accent else null, 0.4f * focusProgress, 1.dp, 5.6.dp)
 					.clip(RoundedCornerShape(1.dp))
-					.background(if (focused) HomeTokens.accent else Color.Transparent)
+					.background(HomeTokens.accent)
 			)
 		}
 	}
@@ -483,6 +522,7 @@ fun HomeRoundButton(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
 	Box(
 		modifier = Modifier
 			.onFocusChanged { focused = it.hasFocus }
@@ -511,8 +551,14 @@ fun HomeRoundButton(
 					.align(Alignment.BottomCenter)
 					.fillMaxWidth()
 					.height(2.dp)
+					.graphicsLayer {
+						alpha = focusProgress
+						scaleX = 0.92f + 0.08f * focusProgress
+						scaleY = 0.92f + 0.08f * focusProgress
+					}
+					.accentGlowOutside(if (focused) HomeTokens.accent else null, 0.4f * focusProgress, 1.dp, 5.6.dp)
 					.clip(RoundedCornerShape(1.dp))
-					.background(if (focused) HomeTokens.accent else Color.Transparent)
+					.background(HomeTokens.accent)
 			)
 		}
 	}
@@ -529,7 +575,7 @@ private fun HomeContinueRow(
 	rowFocusRequester: FocusRequester,
 	onItemFocus: (HomeContinueItem) -> Unit,
 ) {
-	Column {
+	Column(modifier = Modifier.zIndex(1f)) {
 		// KFIN: the heading is a non-breaking space - invisible but keeps the
 		// line height so the row geometry does not shift
 		Text(
@@ -571,7 +617,7 @@ private fun HomeContinueCard(
 	var focused by remember { mutableStateOf(false) }
 	val scale by animateFloatAsState(if (focused) 1.05f else 1f, tween(180), label = "cardScale")
 	val lift by animateFloatAsState(if (focused) -4f else 0f, tween(180), label = "cardLift")
-	val glowAlpha by animateFloatAsState(if (focused) 1f else 0f, tween(220), label = "cardGlow")
+	val glowAlpha = rememberKfinFocusProgress(focused)
 	// KFIN: breathing glow - a continuous sine wave driven per frame (no
 	// tween segments, so no visible transition steps); runs ONLY on the
 	// focused card
@@ -584,6 +630,7 @@ private fun HomeContinueCard(
 					val phase = (now % periodNs.toLong()) / periodNs
 					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
 				}
+				kotlinx.coroutines.delay(33)
 			}
 		} else {
 			breath.floatValue = 1f
@@ -621,6 +668,7 @@ private fun HomeContinueCard(
 				.width(110.dp)
 				.height(165.dp)
 				.accentGlow(accent, glowAlpha * breath.floatValue)
+				.shadow(6.dp, RoundedCornerShape(HomeTokens.cardRadius))
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
 				.background(HomeTokens.surface)
 				.border(
@@ -636,9 +684,13 @@ private fun HomeContinueCard(
 					blurHash = item.blurHash,
 					aspectRatio = 2f / 3f,
 					scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
-					modifier = Modifier.fillMaxSize(),
+					modifier = Modifier
+						.fillMaxSize()
+						.padding(if (focused) 2.dp else 1.dp)
+						.clip(RoundedCornerShape(HomeTokens.cardRadius - 2.dp)),
 				)
 			}
+			Box(modifier = Modifier.matchParentSize().playerGlassTexture())
 			// KFIN: rating badges removed
 			// KFIN: watch progress - full-width purple bar at the bottom edge
 			Box(
@@ -656,24 +708,6 @@ private fun HomeContinueCard(
 				)
 			}
 		}
-		Spacer(Modifier.height(6.dp))
-		Text(
-			text = item.title,
-			color = HomeTokens.text,
-			fontSize = 11.sp,
-			fontWeight = FontWeight.SemiBold,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			style = TextStyle(shadow = HomeTokens.textShadow),
-		)
-		if (item.subtitle.isNotEmpty()) {
-			Text(
-				text = item.subtitle,
-				color = HomeTokens.textSecondary,
-				fontSize = 10.sp,
-				style = TextStyle(shadow = HomeTokens.textShadow),
-			)
-		}
 	}
 }
 
@@ -683,7 +717,7 @@ fun Modifier.accentGlow(color: Color?, alpha: Float): Modifier = this.drawBehind
 	if (color == null || alpha <= 0f) return@drawBehind
 	val maxSpread = 14.dp.toPx()
 	val corner = HomeTokens.cardRadius.toPx()
-	val layers = 14
+	val layers = 8
 	for (i in layers downTo 1) {
 		val spread = maxSpread * i / layers
 		val layerAlpha = 0.14f * alpha * (1f - (i - 1f) / layers)
@@ -697,7 +731,37 @@ fun Modifier.accentGlow(color: Color?, alpha: Float): Modifier = this.drawBehind
 	}
 }
 
-fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androidx.compose.ui.unit.Dp): Modifier = this.drawBehind {
+@Composable
+fun rememberKfinFocusProgress(active: Boolean): Float = androidx.compose.animation.core.animateFloatAsState(
+	targetValue = if (active) 1f else 0f,
+	animationSpec = androidx.compose.animation.core.tween(
+		280,
+		easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f),
+	),
+	label = "kfinFocusCrossfade",
+).value
+
+@Composable
+fun rememberKfinGlowAlpha(active: Boolean): Float {
+	val breath = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+	LaunchedEffect(active) {
+		if (active) {
+			val periodNs = 3_600_000_000f
+			while (true) {
+				androidx.compose.runtime.withFrameNanos { now ->
+					val phase = (now % periodNs.toLong()) / periodNs
+					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
+				}
+				kotlinx.coroutines.delay(33)
+			}
+		} else {
+			breath.floatValue = 1f
+		}
+	}
+	return breath.floatValue
+}
+
+fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androidx.compose.ui.unit.Dp, maxSpread: androidx.compose.ui.unit.Dp = 14.dp): Modifier = this.drawBehind {
 	if (color == null || alpha <= 0f) return@drawBehind
 	val canvas = drawContext.canvas.nativeCanvas
 	val clipPath = android.graphics.Path().apply {
@@ -709,9 +773,9 @@ fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androi
 	}
 	val checkpoint = canvas.save()
 	canvas.clipOutPath(clipPath)
-	val maxSpread = 14.dp.toPx()
+	val maxSpread = maxSpread.toPx()
 	val corner = cornerRadius.toPx()
-	val layers = 14
+	val layers = 8
 	for (i in layers downTo 1) {
 		val spread = maxSpread * i / layers
 		val layerAlpha = 0.14f * alpha * (1f - (i - 1f) / layers)
@@ -732,16 +796,16 @@ fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androi
 private fun HomeFocusedInfo(item: HomeContinueItem) {
 	Column(
 		modifier = Modifier
-			// KFIN: the info block is capped at ~40% of the screen width
-			.fillMaxWidth(0.40f)
-			.height(150.dp)
-			.padding(start = HomeTokens.contentEdge, end = HomeTokens.contentEdge),
+			.padding(start = HomeTokens.contentEdge)
+			.width(320.dp)
+			.height(75.dp)
+			.padding(horizontal = 12.dp, vertical = 6.dp),
 		verticalArrangement = Arrangement.Bottom,
 	) {
 		Text(
 			text = item.title.uppercase(),
 			color = HomeTokens.text,
-			fontSize = 30.sp,
+			fontSize = 15.sp,
 			fontWeight = FontWeight.ExtraBold,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
@@ -758,7 +822,7 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 				Text(
 					text = metaAccent,
 					color = HomeTokens.accent,
-					fontSize = 12.sp,
+					fontSize = 6.sp,
 					fontWeight = FontWeight.SemiBold,
 					style = TextStyle(shadow = HomeTokens.textShadow),
 				)
@@ -767,7 +831,7 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 				Text(
 					text = (if (metaAccent.isNotEmpty()) " • " else "") + item.genres.take(3).joinToString(" • "),
 					color = HomeTokens.textSecondary,
-					fontSize = 12.sp,
+					fontSize = 6.sp,
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 					style = TextStyle(shadow = HomeTokens.textShadow),
@@ -775,7 +839,7 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 			}
 		}
 		// KFIN: no overview in the info block
-		Spacer(Modifier.height(8.dp))
+		Spacer(Modifier.height(4.dp))
 		if (item.runtimeTicks > 0) {
 			val percent = (item.progress * 100).toInt()
 			Row(modifier = Modifier.fillMaxWidth()) {
@@ -787,7 +851,7 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 						formatTicksHms(item.runtimeTicks),
 					),
 					color = HomeTokens.text,
-					fontSize = 11.sp,
+					fontSize = 5.5.sp,
 					style = TextStyle(shadow = HomeTokens.textShadow),
 				)
 				Spacer(Modifier.weight(1f))
@@ -797,7 +861,7 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 						text = stringResource(R.string.kfin_home_remaining_format, formatMinutesShort(remainingMin)),
 						color = HomeTokens.text,
 						fontWeight = FontWeight.SemiBold,
-						fontSize = 11.sp,
+						fontSize = 5.5.sp,
 						style = TextStyle(shadow = HomeTokens.textShadow),
 					)
 				}
@@ -806,14 +870,20 @@ private fun HomeFocusedInfo(item: HomeContinueItem) {
 			Box(
 				modifier = Modifier
 					.fillMaxWidth()
-					.height(6.dp)
-					.clip(RoundedCornerShape(3.dp))
+					.height(3.dp)
+					.clip(RoundedCornerShape(1.5.dp))
 					.background(Color(0x59000000))
 			) {
 				Box(
 					modifier = Modifier
 						.fillMaxWidth(item.progress)
 						.height(6.dp)
+						.accentGlowOutside(
+							HomeTokens.accent,
+							alpha = 0.2f + item.progress * 0.8f,
+							cornerRadius = 3.dp,
+							maxSpread = 6.dp,
+						)
 						.clip(RoundedCornerShape(3.dp))
 						.background(HomeTokens.accent)
 				)

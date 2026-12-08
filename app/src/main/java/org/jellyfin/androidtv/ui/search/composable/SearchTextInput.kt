@@ -1,98 +1,94 @@
 package org.jellyfin.androidtv.ui.search.composable
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.doAfterTextChanged
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.base.LocalTextStyle
-import org.jellyfin.androidtv.ui.base.ProvideTextStyle
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 
 @Composable
 fun SearchTextInput(
 	query: String,
 	onQueryChange: (query: String) -> Unit,
 	onQuerySubmit: () -> Unit,
+	onKeyboardRequest: () -> Unit = {},
 	modifier: Modifier = Modifier,
 ) {
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-
-	val color = when {
-		focused -> JellyfinTheme.colorScheme.inputFocused to JellyfinTheme.colorScheme.onInputFocused
-		else -> JellyfinTheme.colorScheme.input to JellyfinTheme.colorScheme.onInput
-	}
-
-	ProvideTextStyle(
-		LocalTextStyle.current.copy(
-			color = color.second,
-			fontSize = 16.sp,
-		)
+	var focused by remember { mutableStateOf(false) }
+	Row(
+		verticalAlignment = Alignment.CenterVertically,
+		modifier = modifier
+			.clip(RoundedCornerShape(40.dp))
+			.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f))
+			.playerGlassTexture(inverted = true)
+			.border(
+				width = if (focused) 2.dp else 1.dp,
+				color = if (focused) org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.accent else Color(0x33FFFFFF),
+				shape = RoundedCornerShape(40.dp),
+			)
+			.padding(horizontal = 16.dp, vertical = 4.dp),
 	) {
-		BasicTextField(
-			modifier = modifier,
-			value = query,
-			singleLine = true,
-			interactionSource = interactionSource,
-			onValueChange = { onQueryChange(it) },
-			keyboardActions = KeyboardActions { onQuerySubmit() },
-			keyboardOptions = KeyboardOptions.Default.copy(
-				keyboardType = KeyboardType.Text,
-				imeAction = ImeAction.Search,
-				autoCorrectEnabled = true,
-				// Note: Compose does not support a press to open functionality (yet?) or programmatic keyboard activation so we can only
-				// use the show on focus behavior. Unfortunately this does not work great with some vendors like Amazon.
-				// In addition, this boolean cannot be unset with the (stateless) BasicTextField implementation we're using
-				showKeyboardOnFocus = true,
-			),
-			textStyle = LocalTextStyle.current,
-			cursorBrush = SolidColor(color.first),
-			decorationBox = { innerTextField ->
-				// KFIN: capsule styling matching the status bar
-				// KFIN: Obsidian capsule - surface fill, accent ring in focus
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					modifier = Modifier
-						.clip(RoundedCornerShape(40.dp))
-						.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground)
-						.border(
-							width = if (focused) 2.dp else 1.dp,
-							color = if (focused) org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.accent
-							else Color(0x33FFFFFF),
-							shape = RoundedCornerShape(40.dp)
-						)
-						.padding(horizontal = 16.dp, vertical = 12.dp)
-				) {
-					Icon(ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null)
-					Spacer(Modifier.width(12.dp))
-					innerTextField()
+		Icon(ImageVector.vectorResource(R.drawable.ic_search), contentDescription = null)
+		Spacer(Modifier.width(12.dp))
+		AndroidView(
+			modifier = Modifier.weight(1f),
+			factory = { context ->
+				EditText(context).apply {
+					setSingleLine(true)
+					setTextColor(android.graphics.Color.WHITE)
+					setHintTextColor(android.graphics.Color.GRAY)
+					textSize = 16f
+					background = null
+					inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+					imeOptions = EditorInfo.IME_ACTION_SEARCH
+					showSoftInputOnFocus = false
+					setOnClickListener { onKeyboardRequest() }
+					setOnFocusChangeListener { _, hasFocus ->
+						focused = hasFocus
+						if (hasFocus) onKeyboardRequest()
+					}
+					setOnEditorActionListener { _, actionId, _ ->
+						if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+							onQuerySubmit()
+							true
+						} else {
+							false
+						}
+					}
+					doAfterTextChanged { onQueryChange(it.toString()) }
 				}
-			}
+			},
+			update = { editText ->
+				if (editText.text.toString() != query) {
+					editText.setText(query)
+					editText.setSelection(editText.text.length)
+				}
+			},
 		)
 	}
 }

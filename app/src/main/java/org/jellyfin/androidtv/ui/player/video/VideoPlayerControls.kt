@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.player.video
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,8 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -35,6 +37,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.res.stringResource
@@ -74,6 +90,21 @@ import org.koin.compose.koinInject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
+
+import java.util.UUID
+
+object KfinSeriesTrackMemory {
+	data class Selection(val audioIndex: Int? = null, val subtitleIndex: Int? = null)
+	private val selections = mutableMapOf<UUID, Selection>()
+
+	fun get(seriesId: UUID?): Selection = selections[seriesId] ?: Selection()
+	fun setAudio(seriesId: UUID?, index: Int) {
+		if (seriesId != null) selections[seriesId] = get(seriesId).copy(audioIndex = index)
+	}
+	fun setSubtitle(seriesId: UUID?, index: Int) {
+		if (seriesId != null) selections[seriesId] = get(seriesId).copy(subtitleIndex = index)
+	}
+}
 
 @Composable
 fun VideoPlayerControls(
@@ -115,6 +146,14 @@ fun VideoPlayerControls(
 		}
 	}
 	val isTranscode = stream?.conversionMethod == MediaConversionMethod.Transcode
+	val noiseBrush = rememberGlassNoiseBrush()
+	val noiseTransition = rememberInfiniteTransition(label = "playerGlassNoise")
+	val noiseOffset by noiseTransition.animateFloat(
+		initialValue = 0f,
+		targetValue = 64f,
+		animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Restart),
+		label = "playerGlassNoiseOffset",
+	)
 
 	// KFIN: the controls live in the same black capsule panel the leanback
 	// player used - title + episode line, seekbar, centered transport row
@@ -122,8 +161,23 @@ fun VideoPlayerControls(
 		verticalArrangement = Arrangement.spacedBy(10.dp),
 		modifier = Modifier
 			.width(720.dp)
+			.graphicsLayer {
+				scaleX = 0.8f
+				scaleY = 0.8f
+				transformOrigin = TransformOrigin(0.5f, 1f)
+			}
 			.clip(RoundedCornerShape(16.dp))
-			.background(Color(0xF2000000))
+			.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f))
+			.drawBehind {
+				drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
+					listOf(Color(0x14FFFFFF), Color.Transparent, Color(0x14000000)),
+				))
+				drawContext.canvas.save()
+				drawContext.canvas.translate(noiseOffset, noiseOffset / 2f)
+				drawRect(noiseBrush)
+				drawContext.canvas.restore()
+			}
+			.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
 			.padding(horizontal = 20.dp, vertical = 14.dp),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,7 +204,7 @@ fun VideoPlayerControls(
 				}
 				Text(
 					text = subtitle,
-					color = Color(0xFFB9C0CC),
+					color = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.textSecondary,
 					fontSize = 12.sp,
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
@@ -178,6 +232,29 @@ fun VideoPlayerControls(
 		// ExoPlayer groups - the buttons no longer jump around.
 
 		val streamSwitcher = remember { playbackManager.getService(KfinStreamSwitcher::class) }
+		val seriesId = item?.seriesId
+		androidx.compose.runtime.LaunchedEffect(seriesId, stream) {
+			val currentStream = stream ?: return@LaunchedEffect
+			val selection = KfinSeriesTrackMemory.get(seriesId)
+			streamSwitcher?.overrides?.audioStreamIndex = selection.audioIndex?.let(audioOptions::getOrNull)?.index
+			kotlinx.coroutines.delay(500)
+			selection.audioIndex?.let { saved ->
+				if (!isTranscode) {
+					runCatching { playbackManager.backend.getSelectableTracks() }.getOrDefault(emptyList())
+						.filter { it.type == PlayerTrackType.AUDIO }
+						.getOrNull(saved)?.let { playbackManager.backend.selectTrack(it) }
+				}
+			}
+			selection.subtitleIndex?.let { saved ->
+				if (saved < 0) {
+					playbackManager.backend.clearTracks(PlayerTrackType.SUBTITLE)
+				} else {
+					runCatching { playbackManager.backend.getSelectableTracks() }.getOrDefault(emptyList())
+						.filter { it.type == PlayerTrackType.SUBTITLE }
+						.getOrNull(saved)?.let { playbackManager.backend.selectTrack(it) }
+				}
+			}
+		}
 		val actionScope = rememberCoroutineScope()
 
 		// KFIN: transport stays dead center, the other actions flank it on
@@ -204,11 +281,20 @@ fun VideoPlayerControls(
 			) {
 				if (entryIndex > 0) PreviousEntryButton(playbackManager)
 				if (entryIndex < playbackManager.queue.estimatedSize - 1) NextEntryButton(playbackManager)
+				if (subtitleOptions.isNotEmpty()) {
+					SubtitlePickerButton(
+						playbackManager = playbackManager,
+						tracks = subtitleOptions,
+						seriesId = item?.seriesId,
+						onOpenMenu = onOpenMenu,
+					)
+				}
 				// KFIN: sound & quality on the left, like the leanback bottom row
 				if (audioOptions.size > 1) {
 					AudioPickerButton(
 						playbackManager = playbackManager,
 						tracks = audioOptions,
+						seriesId = item?.seriesId,
 						isTranscode = isTranscode,
 						onOpenMenu = onOpenMenu,
 						onRestart = { audioIndex ->
@@ -249,13 +335,6 @@ fun VideoPlayerControls(
 				verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier.weight(1f),
 			) {
-				if (subtitleOptions.isNotEmpty()) {
-					SubtitlePickerButton(
-						playbackManager = playbackManager,
-						tracks = subtitleOptions,
-						onOpenMenu = onOpenMenu,
-					)
-				}
 				ZoomPickerButton(onOpenMenu = onOpenMenu)
 				PlaybackInfoButton(onClick = onPlaybackInfoClick)
 				SpeedPickerButton(playbackManager, onOpenMenu = onOpenMenu)
@@ -352,8 +431,8 @@ private fun StreamBadgesRow(stream: org.jellyfin.playback.core.mediastream.Playa
 @Composable
 private fun PlayerBadge(
 	text: String,
-	background: Color = Color(0xFF1C222E),
-	foreground: Color = Color(0xFFC9D1DC),
+	background: Color = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.chipBackground,
+	foreground: Color = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.textSecondary,
 ) {
 	Box(
 		modifier = Modifier
@@ -375,10 +454,11 @@ private fun PlayerBadge(
 private fun SubtitlePickerButton(
 	playbackManager: PlaybackManager,
 	tracks: List<TrackOption>,
+	seriesId: UUID?,
 	onOpenMenu: (KfinPlayerMenu) -> Unit,
 ) {
 	val (focusRequester, _) = rememberPickerFocus()
-	var selected by remember { mutableStateOf(-1) }
+	var selected by remember(seriesId) { mutableStateOf(KfinSeriesTrackMemory.get(seriesId).subtitleIndex ?: -1) }
 	IconButton(
 		onClick = {
 			val labels = listOf("Выкл") + tracks.map { it.label }
@@ -386,9 +466,11 @@ private fun SubtitlePickerButton(
 				items = labels,
 				checkedIndex = selected + 1,
 				columnsOverride = 1,
+					wideItems = true,
 				openerFocus = focusRequester,
 			) { index ->
 				selected = index - 1
+				KfinSeriesTrackMemory.setSubtitle(seriesId, selected)
 				val exoSubs = runCatching { playbackManager.backend.getSelectableTracks() }
 					.getOrDefault(emptyList())
 					.filter { it.type == PlayerTrackType.SUBTITLE }
@@ -411,21 +493,24 @@ private fun SubtitlePickerButton(
 private fun AudioPickerButton(
 	playbackManager: PlaybackManager,
 	tracks: List<TrackOption>,
+	seriesId: UUID?,
 	isTranscode: Boolean,
 	onRestart: (Int) -> Unit,
 	onOpenMenu: (KfinPlayerMenu) -> Unit,
 ) {
 	val (focusRequester, _) = rememberPickerFocus()
-	var selected by remember { mutableStateOf(0) }
+	var selected by remember(seriesId) { mutableStateOf(KfinSeriesTrackMemory.get(seriesId).audioIndex ?: 0) }
 	IconButton(
 		onClick = {
 			onOpenMenu(KfinPlayerMenu(
 				items = tracks.map { it.label },
 				checkedIndex = selected.coerceIn(0, tracks.size - 1),
 				columnsOverride = 1,
+					wideItems = true,
 				openerFocus = focusRequester,
 			) { index ->
 				selected = index
+				KfinSeriesTrackMemory.setAudio(seriesId, index)
 				val track = tracks.getOrNull(index) ?: return@KfinPlayerMenu
 				if (isTranscode) {
 					// KFIN: transcoded streams carry one audio track - restart
@@ -537,9 +622,23 @@ class KfinPlayerMenu(
 	val items: List<String>,
 	val checkedIndex: Int,
 	val columnsOverride: Int? = null,
+	val wideItems: Boolean = false,
 	val openerFocus: FocusRequester? = null,
 	val onSelect: (Int) -> Unit,
 )
+
+@Composable
+private fun rememberGlassNoiseBrush(): ShaderBrush = remember {
+	val size = 64
+	val random = java.util.Random(7L)
+	val pixels = IntArray(size * size) {
+		val shade = random.nextInt(256)
+		(shade / 40 shl 24) or (shade shl 16) or (shade shl 8) or shade
+	}
+	val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+	bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
+	ShaderBrush(ImageShader(bitmap.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
+}
 
 @Composable
 fun PlayerMenuContent(
@@ -556,15 +655,18 @@ fun PlayerMenuContent(
 			modifier = Modifier
 				.padding(bottom = 190.dp)
 				.clip(RoundedCornerShape(12.dp))
-				.background(Color(0xF2000000))
+				.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f))
+				.playerGlassTexture()
+				.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(12.dp))
 				.padding(8.dp),
 		) {
 			menu.items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-				Row {
+				Row(horizontalArrangement = Arrangement.Start) {
 					rowItems.forEachIndexed { columnIndex, label ->
 						val index = rowIndex * columns + columnIndex
 						PlayerMenuPill(
 							label = label,
+							wide = menu.wideItems,
 							checked = index == menu.checkedIndex,
 							onClick = {
 								menu.onSelect(index)
@@ -586,6 +688,7 @@ fun PlayerMenuContent(
 @Composable
 private fun PlayerMenuPill(
 	label: String,
+	wide: Boolean,
 	checked: Boolean,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -594,9 +697,10 @@ private fun PlayerMenuPill(
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = modifier
+			.then(if (wide) Modifier.widthIn(max = 600.dp) else Modifier.width(150.dp))
 			.padding(2.dp)
 			.clip(RoundedCornerShape(999.dp))
-			.background(if (focused) Color.White else Color.Transparent)
+			.background(if (focused) org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.focusedButtonFill else Color.Transparent)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(
 				interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
@@ -616,7 +720,7 @@ private fun PlayerMenuPill(
 		}
 		Text(
 			text = label,
-			color = if (focused) Color(0xE6000000) else Color(0xD9FFFFFF),
+			color = if (focused) org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.background else org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.text,
 			fontSize = 15.sp,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
@@ -630,6 +734,7 @@ private fun PlayPauseButton(
 	playState: PlayState,
 ) {
 	val focusRequester = remember { FocusRequester() }
+	val focusScope = rememberCoroutineScope()
 	IconButton(
 		onClick = {
 			when (playState) {
@@ -643,7 +748,10 @@ private fun PlayPauseButton(
 		modifier = Modifier
 			.focusRequester(focusRequester)
 			.onVisibilityChanged {
-				focusRequester.requestFocus()
+				focusScope.launch {
+					kotlinx.coroutines.delay(50)
+					focusRequester.requestFocus()
+				}
 			}
 	) {
 		AnimatedContent(playState) { playState ->

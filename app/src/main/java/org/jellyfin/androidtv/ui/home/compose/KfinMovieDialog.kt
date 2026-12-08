@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.ui.home.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -43,6 +46,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,6 +66,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
@@ -107,14 +113,21 @@ fun KfinMovieDialogHost(
 	// KFIN: Back first collapses an open episode submenu, then the dialog -
 	// the popup itself dismisses on back, so the logic lives here
 	val episodeMenu = remember(itemId) { KfinEpisodeMenuState() }
+	var closing by remember(itemId) { mutableStateOf(false) }
+	LaunchedEffect(closing) {
+		if (closing) {
+			kotlinx.coroutines.delay(330)
+			onClose()
+		}
+	}
 	val handleBack: () -> Unit = {
-		if (!episodeMenu.collapseIfExpanded()) onClose()
+		if (!episodeMenu.collapseIfExpanded()) closing = true
 	}
 	Popup(
 		properties = PopupProperties(focusable = true),
 		onDismissRequest = handleBack,
 	) {
-		KfinMovieDialog(itemId = itemId, onClose = onClose, onCloseAll = onCloseAll, onOpenItem = onOpenItem, stack = stack, episodeMenu = episodeMenu, onBack = handleBack)
+		KfinMovieDialog(itemId = itemId, onClose = onClose, onCloseAll = onCloseAll, onOpenItem = onOpenItem, stack = stack, episodeMenu = episodeMenu, onBack = handleBack, closing = closing)
 	}
 }
 
@@ -147,6 +160,7 @@ private fun KfinMovieDialog(
 	stack: List<UUID>,
 	episodeMenu: KfinEpisodeMenuState,
 	onBack: () -> Unit,
+	closing: Boolean,
 ) {
 	val api = koinInject<ApiClient>()
 	val playbackLauncher = koinInject<PlaybackLauncher>()
@@ -156,7 +170,9 @@ private fun KfinMovieDialog(
 	// KFIN: keyed on itemId - switching cards (collection -> movie) must not
 	// flash the previous card's content while the new one loads
 	var item by remember(itemId) { mutableStateOf<BaseItemDto?>(null) }
-	LaunchedEffect(itemId) {
+	var itemRefresh by remember(itemId) { mutableStateOf(0) }
+	var imageEditorVisible by remember(itemId) { mutableStateOf(false) }
+	LaunchedEffect(itemId, itemRefresh) {
 		try {
 			item = withContext(Dispatchers.IO) {
 				api.userLibraryApi.getItem(itemId = itemId).content
@@ -166,23 +182,28 @@ private fun KfinMovieDialog(
 		}
 	}
 
-	// KFIN: Back first collapses an open episode submenu, then the dialog
-	BackHandler(onBack = onBack)
-
 	val playFocusRequester = remember { FocusRequester() }
-	LaunchedEffect(item) {
+	LaunchedEffect(item?.id) {
 		if (item != null) {
 			try { playFocusRequester.requestFocus() } catch (_: Exception) {}
 		}
 	}
 
+	val backdropAlpha by animateFloatAsState(
+		targetValue = if (item != null && !closing) 0.85f else 0f,
+		animationSpec = tween(220, delayMillis = if (closing) 0 else 110),
+		label = "mediaCardBackdropFade",
+	)
 	Box(
 		modifier = Modifier
 			.fillMaxSize()
-			.background(Color(0xD9000000)),
+			.background(Color.Black.copy(alpha = backdropAlpha)),
 		contentAlignment = Alignment.Center,
 	) {
+		var cardVisible by remember(itemId) { mutableStateOf(false) }
+		val cardAlpha by animateFloatAsState(if (cardVisible && !closing) 1f else 0f, tween(220, delayMillis = if (closing) 110 else 0), label = "mediaCardFade")
 		val movie = item ?: return@Box
+		LaunchedEffect(movie.id) { cardVisible = true }
 		// KFIN: modal outline + glow use the poster's accent, same as the
 		// focused card ring on the library grid
 		var accent by remember { mutableStateOf(HomeTokens.accent) }
@@ -220,6 +241,7 @@ private fun KfinMovieDialog(
 			modifier = Modifier
 				.width(880.dp)
 				.height(470.dp)
+				.graphicsLayer { alpha = cardAlpha }
 				.drawBehind {
 					// KFIN: accent glow around the modal (layered rects)
 					val spread = 18.dp.toPx()
@@ -262,6 +284,7 @@ private fun KfinMovieDialog(
 					// would hover over the player and swallow the remote
 					onClose = onCloseAll,
 					menu = episodeMenu,
+					onImages = { imageEditorVisible = true },
 					modifier = Modifier
 						.weight(1f)
 						.padding(horizontal = 22.dp, vertical = 16.dp),
@@ -273,6 +296,7 @@ private fun KfinMovieDialog(
 					playFocusRequester = playFocusRequester,
 					onCloseAll = onCloseAll,
 					menu = episodeMenu,
+					onImages = { imageEditorVisible = true },
 					modifier = Modifier
 						.weight(1f)
 						.padding(horizontal = 22.dp, vertical = 16.dp),
@@ -284,6 +308,7 @@ private fun KfinMovieDialog(
 					playFocusRequester = playFocusRequester,
 					onOpenItem = onOpenItem,
 					menu = episodeMenu,
+					onImages = { imageEditorVisible = true },
 					modifier = Modifier
 						.weight(1f)
 						.padding(horizontal = 22.dp, vertical = 16.dp),
@@ -317,6 +342,7 @@ private fun KfinMovieDialog(
 					onRestart = onRestart,
 					hasResume = resumeMs != null,
 					onInfo = { episodeMenu.infoEpisode = movie },
+					onImages = { imageEditorVisible = true },
 					onExternalPlayer = {
 						LibraryFocusMemory.reopenDialogStack = stack.map { it.toString() }
 						onCloseAll()
@@ -341,6 +367,13 @@ private fun KfinMovieDialog(
 				onClose = { episodeMenu.infoEpisode = null },
 			)
 		}
+		if (imageEditorVisible) {
+			KfinImageEditor(
+				itemId = movie.id,
+				onClose = { imageEditorVisible = false },
+				onChanged = { itemRefresh++ },
+			)
+		}
 	}
 }
 
@@ -361,8 +394,10 @@ private fun MoviePoster(
 		modifier = Modifier
 			.width(250.dp)
 			.height(if (square) 250.dp else 375.dp)
+			.shadow(6.dp, RoundedCornerShape(14.dp))
 			.clip(RoundedCornerShape(14.dp))
-			.background(ObsidianTheme.tileBackground),
+			.background(ObsidianTheme.tileBackground)
+			.border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(14.dp)),
 	) {
 		if (poster != null) {
 			AsyncImage(
@@ -373,6 +408,7 @@ private fun MoviePoster(
 				modifier = Modifier.fillMaxSize(),
 			)
 		}
+		Box(modifier = Modifier.matchParentSize().playerGlassTexture())
 		// KFIN: series posters stay completely clean; movies get the same
 		// bottom progress bar as the grid cards
 		if (movie.type != BaseItemKind.SERIES && progress > 0f) {
@@ -578,13 +614,16 @@ private fun ActionPill(
 ) {
 	var focused by remember { mutableStateOf(false) }
 	val shape = RoundedCornerShape(24.dp)
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = Modifier
 			.height(38.dp)
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 24.dp)
 			.clip(shape)
 			.background(if (primary) Color.White else ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), shape)
+			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), shape)
 			.onFocusChanged { focused = it.hasFocus }
 			.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -616,12 +655,15 @@ private fun ActionCircle(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	Box(
 		modifier = Modifier
 			.size(38.dp)
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 19.dp)
 			.clip(CircleShape)
 			.background(if (active) HomeTokens.accent else ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
 		contentAlignment = Alignment.Center,
@@ -643,6 +685,7 @@ private fun MovieActions(
 	hasResume: Boolean,
 	onExternalPlayer: () -> Unit,
 	onInfo: () -> Unit,
+	onImages: () -> Unit,
 	playFocusRequester: FocusRequester,
 ) {
 	val mutationRepository = koinInject<ItemMutationRepository>()
@@ -716,18 +759,27 @@ private fun MovieActions(
 		}
 		// KFIN: "i" opens the full description in the overlay capsule
 		var infoFocused by remember { mutableStateOf(false) }
+		val infoFocusProgress = rememberKfinFocusProgress(infoFocused)
+			val infoGlowAlpha = rememberKfinGlowAlpha(infoFocused) * infoFocusProgress
 		Box(
 			modifier = Modifier
 				.size(38.dp)
+				.accentGlowOutside(if (infoFocused) HomeTokens.accent else null, infoGlowAlpha * 0.8f, 19.dp)
 				.clip(CircleShape)
 				.background(ObsidianTheme.chipBackground)
-				.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+				.border(2.dp, if (infoFocused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 				.onFocusChanged { infoFocused = it.hasFocus }
 				.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onInfo),
 			contentAlignment = Alignment.Center,
 		) {
 			Text(text = "i", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 		}
+		ActionCircle(
+			icon = R.drawable.ic_image,
+			active = false,
+			contentDescription = "Изображения",
+			onClick = onImages,
+		)
 	}
 }
 
@@ -835,6 +887,7 @@ private fun SeriesColumn(
 	playFocusRequester: FocusRequester,
 	onClose: () -> Unit,
 	menu: KfinEpisodeMenuState,
+	onImages: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val api = koinInject<ApiClient>()
@@ -852,6 +905,7 @@ private fun SeriesColumn(
 	val reopenSeasonId = remember { LibraryFocusMemory.reopenSeasonId.also { LibraryFocusMemory.reopenSeasonId = null } }
 	val reopenEpisodeId = remember { LibraryFocusMemory.reopenEpisodeId.also { LibraryFocusMemory.reopenEpisodeId = null } }
 	val episodeListState = androidx.compose.foundation.lazy.rememberLazyListState()
+	var episodeViewport by remember { mutableStateOf(0 to 0) }
 	val reopenEpisodeFocusRequester = remember { FocusRequester() }
 
 	LaunchedEffect(series.id) {
@@ -978,12 +1032,15 @@ private fun SeriesColumn(
 			}
 			// KFIN: "i" opens the series description in the overlay capsule
 			var infoFocused by remember { mutableStateOf(false) }
+			val infoFocusProgress = rememberKfinFocusProgress(infoFocused)
+			val infoGlowAlpha = rememberKfinGlowAlpha(infoFocused) * infoFocusProgress
 			Box(
 				modifier = Modifier
 					.size(38.dp)
+					.accentGlowOutside(if (infoFocused) HomeTokens.accent else null, infoGlowAlpha * 0.8f, 19.dp)
 					.clip(CircleShape)
 					.background(ObsidianTheme.chipBackground)
-					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+					.border(2.dp, if (infoFocused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
 						menu.infoEpisode = series
@@ -992,6 +1049,7 @@ private fun SeriesColumn(
 			) {
 				Text(text = "i", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 			}
+			ActionCircle(icon = R.drawable.ic_image, active = false, contentDescription = "Изображения", onClick = onImages)
 		}
 		Spacer(Modifier.height(10.dp))
 		if (seasons.isNotEmpty()) {
@@ -1006,6 +1064,7 @@ private fun SeriesColumn(
 		LazyColumn(
 			state = episodeListState,
 			verticalArrangement = Arrangement.spacedBy(6.dp),
+			contentPadding = PaddingValues(vertical = 16.dp),
 			modifier = Modifier
 				.fillMaxWidth()
 				.weight(1f),
@@ -1016,8 +1075,19 @@ private fun SeriesColumn(
 					episode = episode,
 					expanded = menu.expandedId == episode.id,
 					refocus = menu.refocusId == episode.id,
-					onClick = { menu.expandedId = if (menu.expandedId == episode.id) null else episode.id },
+					onClick = {
+					episodeViewport = episodeListState.firstVisibleItemIndex to episodeListState.firstVisibleItemScrollOffset
+					menu.expandedId = if (menu.expandedId == episode.id) null else episode.id
+				},
 					onCollapse = { if (menu.expandedId == episode.id) menu.expandedId = null },
+				onFocused = {
+					if (menu.expandedId == null) {
+						scope.launch { episodeListState.animateScrollToItem(index) }
+					}
+				},
+				onActionFocus = {
+					scope.launch { episodeListState.scrollToItem(episodeViewport.first, episodeViewport.second) }
+				},
 					onScrimClick = { if (menu.expandedId == episode.id) menu.refocusId = episode.id },
 					onRefocusHandled = {
 						if (menu.refocusId == episode.id) {
@@ -1114,12 +1184,15 @@ private fun SeasonRow(
 		seasons.forEach { season ->
 			val isSelected = season.id == selectedSeasonId
 			var focused by remember { mutableStateOf(false) }
+			val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 			Box(
 				modifier = Modifier
 					.padding(end = 6.dp)
+					.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 8.dp)
 					.clip(RoundedCornerShape(8.dp))
-					.background(if (isSelected) HomeTokens.accent else ObsidianTheme.chipBackground)
-					.border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
+					.background(ObsidianTheme.tileBackground)
+					.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color.Transparent, RoundedCornerShape(8.dp))
 					.onFocusChanged { focused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
 						onSelect(season.id)
@@ -1144,6 +1217,8 @@ private fun EpisodeRow(
 	refocus: Boolean,
 	onClick: () -> Unit,
 	onCollapse: () -> Unit,
+	onFocused: () -> Unit,
+	onActionFocus: () -> Unit,
 	onScrimClick: () -> Unit,
 	onRefocusHandled: () -> Unit,
 	onResume: () -> Unit,
@@ -1153,7 +1228,23 @@ private fun EpisodeRow(
 	modifier: Modifier = Modifier,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
 	val shape = RoundedCornerShape(10.dp)
+	val breath = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+	LaunchedEffect(focused) {
+		if (focused) {
+			val periodNs = 3_600_000_000f
+			while (true) {
+				androidx.compose.runtime.withFrameNanos { now ->
+					val phase = (now % periodNs.toLong()) / periodNs
+					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
+				}
+				kotlinx.coroutines.delay(33)
+			}
+		} else {
+			breath.floatValue = 1f
+		}
+	}
 	val runtimeMin = (episode.runTimeTicks ?: 0L) / 600_000_000L
 	val progress = episode.userData?.let { ud ->
 		val total = episode.runTimeTicks
@@ -1165,12 +1256,14 @@ private fun EpisodeRow(
 	val actionFocusRequester = remember { FocusRequester() }
 	val tileFocusRequester = remember { FocusRequester() }
 	val focusScope = rememberCoroutineScope()
+	val crossfade by animateFloatAsState(if (expanded) 1f else 0f, tween(225), label = "episodeActionsCrossfade")
 
 	// KFIN: expanding a tile moves the focus onto its first action button
 	LaunchedEffect(expanded) {
 		if (expanded) {
 			kotlinx.coroutines.delay(80)
 			try { actionFocusRequester.requestFocus() } catch (_: Exception) {}
+			onActionFocus()
 		}
 	}
 	// KFIN: closing via Back / scrim click - grab the focus back onto the tile
@@ -1185,17 +1278,19 @@ private fun EpisodeRow(
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, breath.floatValue * 0.441f * focusProgress, 10.dp)
 			.clip(shape)
 			.background(ObsidianTheme.tileBackground)
 			// KFIN: all episode tiles look the same; only the focused one gets
 			// the accent frame
 			.border(
 				width = 2.dp,
-				color = if (focused) HomeTokens.accent else Color.Transparent,
+				color = if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color.Transparent,
 				shape = shape,
 			)
 			.onFocusChanged {
 				focused = it.hasFocus
+				if (it.hasFocus) onFocused()
 				// KFIN: submenu logic - the tile closes when the focus really
 				// leaves it; the check is delayed because expanding swaps the
 				// focused click layer for the buttons (a transient focus loss)
@@ -1207,7 +1302,7 @@ private fun EpisodeRow(
 				}
 			},
 	) {
-		Column {
+		Column(modifier = Modifier.graphicsLayer { alpha = 1f - crossfade }) {
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier
@@ -1304,6 +1399,7 @@ private fun EpisodeRow(
 				horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
 				modifier = Modifier
 					.matchParentSize()
+					.graphicsLayer { alpha = crossfade }
 					.background(Color(0xE6000000))
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onScrimClick)
 					.padding(horizontal = 10.dp),
@@ -1316,7 +1412,6 @@ private fun EpisodeRow(
 					)
 				}
 				EpisodeActionPill(
-					// KFIN: a fresh episode plays from the start - no "restart" yet
 					text = if (progress > 0f) "Заново" else stringResource(R.string.lbl_play),
 					focusRequester = if (progress > 0f) null else actionFocusRequester,
 					onClick = onRestart,
@@ -1353,12 +1448,15 @@ private fun EpisodeActionCircle(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	Box(
 		modifier = Modifier
 			.size(28.dp)
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 14.dp)
 			.clip(CircleShape)
 			.background(if (active) HomeTokens.accent else ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
 		contentAlignment = Alignment.Center,
@@ -1377,12 +1475,15 @@ private fun EpisodeActionInfoCircle(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	Box(
 		modifier = Modifier
 			.size(28.dp)
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 14.dp)
 			.clip(CircleShape)
 			.background(ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
 		contentAlignment = Alignment.Center,
@@ -1409,7 +1510,7 @@ private fun EpisodeActionPill(
 			.height(28.dp)
 			.clip(shape)
 			.background(ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent else Color(0x26FFFFFF), shape)
+			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), shape)
 			.onFocusChanged { focused = it.hasFocus }
 			.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -1436,20 +1537,32 @@ private fun EpisodeInfoCapsule(
 	episode: BaseItemDto,
 	onClose: () -> Unit,
 ) {
+	var visible by remember(episode.id) { mutableStateOf(false) }
+	var closing by remember(episode.id) { mutableStateOf(false) }
+	val cardAlpha by animateFloatAsState(if (visible && !closing) 1f else 0f, tween(220, delayMillis = if (closing) 110 else 0), label = "infoCardFade")
+	val backdropAlpha by animateFloatAsState(if (visible && !closing) 0.6f else 0f, tween(220, delayMillis = if (closing) 0 else 110), label = "infoBackdropFade")
+	LaunchedEffect(episode.id) { visible = true }
+	LaunchedEffect(closing) {
+		if (closing) {
+			kotlinx.coroutines.delay(330)
+			onClose()
+		}
+	}
 	Popup(
 		properties = PopupProperties(focusable = true),
-		onDismissRequest = onClose,
+		onDismissRequest = { closing = true },
 	) {
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
-				.background(Color(0x99000000))
-				.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+				.background(Color.Black.copy(alpha = backdropAlpha))
+				.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = { closing = true }),
 			contentAlignment = Alignment.Center,
 		) {
 			Column(
 				modifier = Modifier
 					.width(560.dp)
+					.graphicsLayer { alpha = cardAlpha }
 					.clip(RoundedCornerShape(10.dp))
 					.background(ObsidianTheme.tileBackground)
 					.border(2.dp, HomeTokens.accent, RoundedCornerShape(10.dp))
@@ -1507,6 +1620,7 @@ private fun CollectionColumn(
 	playFocusRequester: FocusRequester,
 	onOpenItem: (UUID) -> Unit,
 	menu: KfinEpisodeMenuState,
+	onImages: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val api = koinInject<ApiClient>()
@@ -1525,7 +1639,7 @@ private fun CollectionColumn(
 					GetItemsRequest(
 						parentId = collection.id,
 						includeItemTypes = setOf(BaseItemKind.MOVIE),
-						sortBy = setOf(ItemSortBy.SORT_NAME),
+						sortBy = setOf(ItemSortBy.PREMIERE_DATE),
 						sortOrder = setOf(SortOrder.ASCENDING),
 						limit = 200,
 					)
@@ -1591,12 +1705,15 @@ private fun CollectionColumn(
 			}
 			// KFIN: "i" opens the collection description in the overlay capsule
 			var infoFocused by remember { mutableStateOf(false) }
+			val infoFocusProgress = rememberKfinFocusProgress(infoFocused)
+			val infoGlowAlpha = rememberKfinGlowAlpha(infoFocused) * infoFocusProgress
 			Box(
 				modifier = Modifier
 					.size(38.dp)
+					.accentGlowOutside(if (infoFocused) HomeTokens.accent else null, infoGlowAlpha * 0.8f, 19.dp)
 					.clip(CircleShape)
 					.background(ObsidianTheme.chipBackground)
-					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+					.border(2.dp, if (infoFocused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
 						menu.infoEpisode = collection
@@ -1605,10 +1722,12 @@ private fun CollectionColumn(
 			) {
 				Text(text = "i", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 			}
+			ActionCircle(icon = R.drawable.ic_image, active = false, contentDescription = "Изображения", onClick = onImages)
 		}
 		Spacer(Modifier.height(10.dp))
 		LazyColumn(
 			verticalArrangement = Arrangement.spacedBy(6.dp),
+			contentPadding = PaddingValues(vertical = 16.dp),
 			modifier = Modifier
 				.fillMaxWidth()
 				.weight(1f),
@@ -1640,6 +1759,8 @@ private fun CollectionMovieRow(
 ) {
 	var focused by remember { mutableStateOf(false) }
 	val shape = RoundedCornerShape(10.dp)
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	val runtimeMin = (movie.runTimeTicks ?: 0L) / 600_000_000L
 	val progress = movie.userData?.let { ud ->
 		val total = movie.runTimeTicks
@@ -1650,11 +1771,12 @@ private fun CollectionMovieRow(
 	Column(
 		modifier = modifier
 			.fillMaxWidth()
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 10.dp)
 			.clip(shape)
 			.background(ObsidianTheme.tileBackground)
 			.border(
 				width = 2.dp,
-				color = if (focused) HomeTokens.accent else Color.Transparent,
+				color = if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color.Transparent,
 				shape = shape,
 			)
 			.onFocusChanged { focused = it.hasFocus }
@@ -1729,6 +1851,7 @@ private fun AlbumColumn(
 	playFocusRequester: FocusRequester,
 	onCloseAll: () -> Unit,
 	menu: KfinEpisodeMenuState,
+	onImages: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val api = koinInject<ApiClient>()
@@ -1797,12 +1920,15 @@ private fun AlbumColumn(
 				}
 			}
 			var infoFocused by remember { mutableStateOf(false) }
+			val infoFocusProgress = rememberKfinFocusProgress(infoFocused)
+			val infoGlowAlpha = rememberKfinGlowAlpha(infoFocused) * infoFocusProgress
 			Box(
 				modifier = Modifier
 					.size(38.dp)
+					.accentGlowOutside(if (infoFocused) HomeTokens.accent else null, infoGlowAlpha * 0.8f, 19.dp)
 					.clip(CircleShape)
 					.background(ObsidianTheme.chipBackground)
-					.border(2.dp, if (infoFocused) HomeTokens.accent else Color(0x26FFFFFF), CircleShape)
+					.border(2.dp, if (infoFocused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), CircleShape)
 					.onFocusChanged { infoFocused = it.hasFocus }
 					.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
 						menu.infoEpisode = album
@@ -1811,10 +1937,12 @@ private fun AlbumColumn(
 			) {
 				Text(text = "i", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 			}
+			ActionCircle(icon = R.drawable.ic_image, active = false, contentDescription = "Изображения", onClick = onImages)
 		}
 		Spacer(Modifier.height(10.dp))
 		LazyColumn(
 			verticalArrangement = Arrangement.spacedBy(6.dp),
+			contentPadding = PaddingValues(vertical = 16.dp),
 			modifier = Modifier
 				.fillMaxWidth()
 				.weight(1f),
@@ -1849,6 +1977,8 @@ private fun TrackRow(
 ) {
 	var focused by remember { mutableStateOf(false) }
 	val shape = RoundedCornerShape(10.dp)
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowAlpha = rememberKfinGlowAlpha(focused) * focusProgress
 	val runtimeMin = (track.runTimeTicks ?: 0L) / 600_000_000L
 	val runtimeSec = ((track.runTimeTicks ?: 0L) / 10_000_000L) % 60
 	val isPlayed = track.userData?.played ?: false
@@ -1857,11 +1987,12 @@ private fun TrackRow(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = modifier
 			.fillMaxWidth()
+			.accentGlowOutside(if (focused) HomeTokens.accent else null, glowAlpha * 0.8f, 10.dp)
 			.clip(shape)
 			.background(ObsidianTheme.tileBackground)
 			.border(
 				width = 2.dp,
-				color = if (focused) HomeTokens.accent else Color.Transparent,
+				color = if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color.Transparent,
 				shape = shape,
 			)
 			.onFocusChanged { focused = it.hasFocus }

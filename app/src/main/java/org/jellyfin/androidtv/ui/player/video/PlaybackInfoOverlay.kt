@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.player.video
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -39,7 +40,9 @@ fun PlaybackInfoOverlay(
 		verticalArrangement = Arrangement.spacedBy(4.dp),
 		modifier = modifier
 			.clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-			.background(Color(0xF2000000))
+			.background(org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.modalBackground.copy(alpha = 0.6f))
+			.playerGlassTexture()
+			.border(1.dp, Color(0x33FFFFFF), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
 			.padding(16.dp)
 	) {
 		// Play method
@@ -101,7 +104,7 @@ private fun InfoText(text: String) {
 	Text(
 		text = text,
 		style = TextStyle(
-			color = Color.White,
+			color = org.jellyfin.androidtv.ui.home.compose.ObsidianTheme.text,
 			fontSize = 14.sp,
 		)
 	)

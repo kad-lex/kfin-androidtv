@@ -20,6 +20,7 @@ import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import kotlin.math.max
 
 class QueueService internal constructor() : PlayerService(), Queue {
+	var autoAdvance: Boolean = true
 	private val suppliers = mutableListOf<QueueSupplier>()
 	private var currentSupplierIndex = 0
 	private var currentSupplierEntryIndex = 0
@@ -55,6 +56,10 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		manager.backendService.addListener(object : PlayerBackendEventListener() {
 			override fun onMediaStreamEnd(mediaStream: PlayableMediaStream) {
 				coroutineScope.launch {
+					if (!autoAdvance) {
+						if (_entryIndex.value != Queue.INDEX_NONE) setIndex(Queue.INDEX_NONE, true)
+						return@launch
+					}
 					val nextEntry = next(usePlaybackOrder = true, useRepeatMode = true)
 					if (nextEntry == null && _entryIndex.value != Queue.INDEX_NONE) setIndex(Queue.INDEX_NONE, true)
 				}

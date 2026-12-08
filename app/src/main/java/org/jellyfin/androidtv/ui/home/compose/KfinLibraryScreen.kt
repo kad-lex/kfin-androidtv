@@ -64,6 +64,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.Extras
+import androidx.compose.ui.draw.shadow
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -121,11 +123,13 @@ fun KfinLibraryScreen(folder: BaseItemDto, resumeTick: Int = 0) {
 	val itemLauncher = koinInject<org.jellyfin.androidtv.ui.itemhandling.ItemLauncher>()
 	val settingsViewModel = org.koin.compose.viewmodel.koinActivityViewModel<org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel>()
 
+	val isFavorites = folder.id.toString() == "00000000-0000-0000-0000-000000000001"
 	val isSeries = folder.collectionType == CollectionType.TVSHOWS
 	// KFIN: collections and music get the plain grid - no "recently added" row
 	val isCollections = folder.collectionType == CollectionType.BOXSETS
 	val isMusic = folder.collectionType == CollectionType.MUSIC
-	val gridOnly = isCollections || isMusic
+	val gridOnly = isCollections || isMusic || isFavorites
+	val itemKinds = if (isFavorites) setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.MUSIC_ALBUM, BaseItemKind.BOX_SET) else emptySet()
 	val itemKind = when {
 		isSeries -> BaseItemKind.SERIES
 		isCollections -> BaseItemKind.BOX_SET
@@ -200,10 +204,15 @@ fun KfinLibraryScreen(folder: BaseItemDto, resumeTick: Int = 0) {
 		try {
 			val response = withContext(Dispatchers.IO) { api.itemsApi.getItems(
 				GetItemsRequest(
-					parentId = folder.id,
+					parentId = if (isFavorites) null else folder.id,
 					recursive = true,
-					includeItemTypes = setOf(itemKind),
-					sortBy = setOf(ItemSortBy.SORT_NAME),
+					includeItemTypes = if (isFavorites) itemKinds else setOf(itemKind),
+					isFavorite = if (isFavorites) true else null,
+					sortBy = if (folder.collectionType == CollectionType.MOVIES) {
+						setOf(ItemSortBy.SORT_NAME, ItemSortBy.PREMIERE_DATE)
+					} else {
+						setOf(ItemSortBy.SORT_NAME)
+					},
 					sortOrder = setOf(SortOrder.ASCENDING),
 					startIndex = startIndex,
 					limit = 60,
@@ -220,10 +229,26 @@ fun KfinLibraryScreen(folder: BaseItemDto, resumeTick: Int = 0) {
 			// only page 1 asks for the count, only page 1 may set it
 			if (startIndex == 0) totalCount = response.content.totalRecordCount ?: totalCount
 			val rawItems = response.content.items.orEmpty()
+			val orderedItems = if (folder.collectionType == CollectionType.MOVIES) {
+				rawItems.sortedWith(compareBy(
+					{ item: BaseItemDto ->
+						(item.sortName ?: item.name.orEmpty())
+							.split(Regex("\\s+"))
+							.filter { it.isNotBlank() }
+							.take(2)
+							.joinToString(" ")
+							.lowercase()
+					},
+					{ item: BaseItemDto -> item.premiereDate },
+					{ item: BaseItemDto -> item.sortName ?: item.name.orEmpty() },
+				))
+			} else {
+				rawItems
+			}
 			serverOffset = startIndex + rawItems.size
 			// KFIN: BoxSets leak through includeItemTypes=Movie on grouped views -
 			// keep only the real kind, collections live on their own page
-			val page = rawItems.mapNotNull { if (it.type == itemKind) it.toLibraryItem() else null }
+			val page = orderedItems.mapNotNull { if (isFavorites || it.type == itemKind) it.toLibraryItem() else null }
 			// KFIN: warm the image cache for the whole page so rows above and
 			// below the screen edge are already loaded while scrolling; the
 			// request uses the grid card's exact pixel size - a sizeless warmup
@@ -385,6 +410,7 @@ fun KfinLibraryScreen(folder: BaseItemDto, resumeTick: Int = 0) {
 							val view = tab.view
 							when {
 								view == null -> navigationRepository.goBack()
+								tab.id == "favorites" -> navigationRepository.navigate(Destinations.kfinLibrary(view), true)
 								view.collectionType == CollectionType.MOVIES || view.collectionType == CollectionType.TVSHOWS || view.collectionType == CollectionType.BOXSETS || view.collectionType == CollectionType.MUSIC ->
 									navigationRepository.navigate(Destinations.kfinLibrary(view), true)
 								else -> itemLauncher.launchUserView(view)
@@ -515,7 +541,7 @@ private fun LibraryCard(
 	var focused by remember { mutableStateOf(false) }
 	val scale by animateFloatAsState(if (focused) 1.05f else 1f, tween(180), label = "libCardScale")
 	val lift by animateFloatAsState(if (focused) -4f else 0f, tween(180), label = "libCardLift")
-	val glowAlpha by animateFloatAsState(if (focused) 1f else 0f, tween(220), label = "libCardGlow")
+	val glowAlpha = rememberKfinFocusProgress(focused)
 	// KFIN: breathing glow - a continuous sine wave driven per frame (no
 	// tween segments, so no visible transition steps); runs ONLY on the
 	// focused card
@@ -528,6 +554,7 @@ private fun LibraryCard(
 					val phase = (now % periodNs.toLong()) / periodNs
 					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
 				}
+				kotlinx.coroutines.delay(33)
 			}
 		} else {
 			breath.floatValue = 1f
@@ -565,6 +592,7 @@ private fun LibraryCard(
 					translationY = lift
 				}
 				.accentGlow(accent, glowAlpha * breath.floatValue)
+				.shadow(6.dp, RoundedCornerShape(HomeTokens.cardRadius))
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
 				.background(HomeTokens.surface),
 		) {
@@ -574,9 +602,13 @@ private fun LibraryCard(
 				blurHash = item.blurHash,
 				aspectRatio = if (square) 1f else 2f / 3f,
 				scaleType = android.widget.ImageView.ScaleType.CENTER_CROP,
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier
+					.fillMaxSize()
+					.padding(if (focused) 2.dp else 1.dp)
+					.clip(RoundedCornerShape(HomeTokens.cardRadius - 2.dp)),
 			)
 		}
+		Box(modifier = Modifier.matchParentSize().playerGlassTexture())
 		// KFIN: only watched checks and unplayed counts - rating badges
 		// removed (they clashed with the other badges)
 		val badgeText = when {
