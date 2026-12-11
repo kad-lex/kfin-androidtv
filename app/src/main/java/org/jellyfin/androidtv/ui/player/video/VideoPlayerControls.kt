@@ -371,7 +371,7 @@ private fun StreamBadgesRow(stream: org.jellyfin.playback.core.mediastream.Playa
 	// KFIN: resolution classes are named by HEIGHT (1080p/1440p/2160p)
 	val resolution = videoTrack?.height?.let { h ->
 		when {
-			h >= 2100 -> "4K"
+			h > 1440 -> "4K"
 			h >= 1400 -> "2K"
 			h >= 1000 -> "1080p"
 			h >= 700 -> "720p"
@@ -459,9 +459,10 @@ private fun SubtitlePickerButton(
 ) {
 	val (focusRequester, _) = rememberPickerFocus()
 	var selected by remember(seriesId) { mutableStateOf(KfinSeriesTrackMemory.get(seriesId).subtitleIndex ?: -1) }
+	val offLabel = stringResource(R.string.kfin_off)
 	IconButton(
 		onClick = {
-			val labels = listOf("Выкл") + tracks.map { it.label }
+			val labels = listOf(offLabel) + tracks.map { it.label }
 			onOpenMenu(KfinPlayerMenu(
 				items = labels,
 				checkedIndex = selected + 1,
@@ -559,7 +560,7 @@ private fun QualityPickerButton(
 	) {
 		Icon(
 			imageVector = ImageVector.vectorResource(R.drawable.ic_select_quality),
-			contentDescription = "Качество",
+			contentDescription = stringResource(R.string.kfin_quality),
 		)
 	}
 }
@@ -569,7 +570,7 @@ private fun ZoomPickerButton(
 ) {
 	val (focusRequester, _) = rememberPickerFocus()
 	val mode by org.jellyfin.androidtv.ui.player.base.KfinPlayerZoom.mode.collectAsState()
-	val modes = listOf("По размеру", "Заполнить", "Растянуть")
+	val modes = listOf(stringResource(R.string.kfin_zoom_fit), stringResource(R.string.kfin_zoom_fill), stringResource(R.string.kfin_zoom_stretch))
 	IconButton(
 		onClick = {
 			onOpenMenu(KfinPlayerMenu(
@@ -582,7 +583,7 @@ private fun ZoomPickerButton(
 	) {
 		Icon(
 			imageVector = ImageVector.vectorResource(R.drawable.ic_aspect_ratio),
-			contentDescription = "Масштаб",
+			contentDescription = stringResource(R.string.kfin_zoom_mode),
 		)
 	}
 }
@@ -593,11 +594,12 @@ private fun SpeedPickerButton(
 ) {
 	val (focusRequester, _) = rememberPickerFocus()
 	val speed by playbackManager.state.speed.collectAsState()
+	val normalSpeedLabel = stringResource(R.string.kfin_speed_normal)
 	IconButton(
 		onClick = {
 			val options = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
 			onOpenMenu(KfinPlayerMenu(
-				items = options.map { if (it == 1.0f) "Обычная" else "${it}x" },
+				items = options.map { if (it == 1.0f) normalSpeedLabel else "${it}x" },
 				checkedIndex = options.indexOfFirst { it == speed }.coerceAtLeast(0),
 				openerFocus = focusRequester,
 			) { index -> options.getOrNull(index)?.let { playbackManager.state.setSpeed(it) } })

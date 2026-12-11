@@ -38,15 +38,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
+import org.jellyfin.androidtv.ui.shared.radialFocusGlow
+import org.jellyfin.androidtv.ui.shared.rememberRadialFocusProgress
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.remoteImageApi
 import org.jellyfin.sdk.api.client.extensions.libraryStructureApi
@@ -57,10 +61,10 @@ import timber.log.Timber
 import java.util.UUID
 
 private val editableImageTypes = listOf(
-	ImageType.PRIMARY to "Постер",
-	ImageType.BACKDROP to "Фон",
-	ImageType.LOGO to "Логотип",
-	ImageType.THUMB to "Эскиз",
+	ImageType.PRIMARY to R.string.kfin_poster,
+	ImageType.BACKDROP to R.string.kfin_backdrop,
+	ImageType.LOGO to R.string.kfin_logo,
+	ImageType.THUMB to R.string.kfin_thumb,
 )
 
 @Composable
@@ -79,6 +83,12 @@ fun KfinImageEditor(
 	var applying by remember { mutableStateOf(false) }
 	var message by remember { mutableStateOf<String?>(null) }
 	val typeFocus = remember { FocusRequester() }
+	val noImagesForLanguage = stringResource(R.string.kfin_no_images_for_language, selectedLanguage.uppercase())
+	val imagesError = stringResource(R.string.kfin_images_error)
+	val noImagesForSelectedLanguage = stringResource(R.string.kfin_no_images_language)
+	val uploadingImage = stringResource(R.string.kfin_uploading_image)
+	val imageApplied = stringResource(R.string.kfin_image_applied)
+	val imageApplyFailed = stringResource(R.string.kfin_image_apply_failed)
 
 	fun loadImages(type: ImageType) {
 		scope.launch {
@@ -96,11 +106,11 @@ fun KfinImageEditor(
 				images = allImages.filter {
 					selectedLanguage == "*" || it.language.isNullOrBlank() || it.language.equals(selectedLanguage, ignoreCase = true)
 				}
-				if (images.isEmpty()) message = "Нет изображений для языка ${selectedLanguage.uppercase()}"
+				if (images.isEmpty()) message = noImagesForLanguage
 			} catch (e: Exception) {
 				Timber.e(e, "KFIN image editor: failed to load remote images")
 				images = emptyList()
-				message = "Не удалось получить изображения. Проверьте права и настройки провайдеров сервера."
+				message = imagesError
 			} finally {
 				loading = false
 			}
@@ -140,9 +150,9 @@ fun KfinImageEditor(
 				.focusGroup(),
 		) {
 			Column {
-				Text("Изображения", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+				Text(stringResource(R.string.kfin_images), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
 				Text(
-					"Онлайн-источники сервера · изменения применяются для всех клиентов",
+					stringResource(R.string.kfin_images_subtitle),
 					color = HomeTokens.textSecondary,
 					fontSize = 11.sp,
 				)
@@ -152,7 +162,7 @@ fun KfinImageEditor(
 				editableImageTypes.forEach { (type, label) ->
 					val selected = selectedType == type
 					EditorActionPill(
-						text = label,
+						text = stringResource(label),
 						selected = selected,
 						modifier = if (type == ImageType.PRIMARY) Modifier.focusRequester(typeFocus) else Modifier,
 						onClick = {
@@ -166,7 +176,7 @@ fun KfinImageEditor(
 			}
 			Spacer(Modifier.height(8.dp))
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text("ЯЗЫК", color = HomeTokens.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+				Text(stringResource(R.string.kfin_language), color = HomeTokens.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
 				Spacer(Modifier.width(12.dp))
 				val languages = buildList {
 					add("*")
@@ -177,14 +187,14 @@ fun KfinImageEditor(
 					languages.forEach { language ->
 						item(key = language) {
 							EditorActionPill(
-								text = if (language == "*") "Все" else language,
+								text = if (language == "*") stringResource(R.string.kfin_all) else language,
 								selected = selectedLanguage.equals(language, ignoreCase = true),
 								onClick = {
 									selectedLanguage = language
 									images = allImages.filter {
 										language == "*" || it.language.isNullOrBlank() || it.language.equals(language, ignoreCase = true)
 									}
-									message = if (images.isEmpty()) "Нет изображений для выбранного языка" else null
+									message = if (images.isEmpty()) noImagesForSelectedLanguage else null
 								},
 							)
 						}
@@ -198,7 +208,7 @@ fun KfinImageEditor(
 			}
 			when {
 				loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-					Text("Поиск изображений…", color = HomeTokens.textSecondary)
+					Text(stringResource(R.string.kfin_searching_images), color = HomeTokens.textSecondary)
 				}
 				else -> LazyVerticalGrid(
 					columns = GridCells.Fixed(5),
@@ -216,16 +226,16 @@ fun KfinImageEditor(
 								val url = image.url ?: return@RemoteImageCard
 								scope.launch {
 									applying = true
-									message = "Загрузка выбранного изображения на сервер…"
+									message = uploadingImage
 									try {
 										withContext(Dispatchers.IO) {
 											api.remoteImageApi.downloadRemoteImage(itemId, selectedType, url)
 										}
-										message = "Изображение применено"
+										message = imageApplied
 										onChanged()
 									} catch (e: Exception) {
 										Timber.e(e, "KFIN image editor: failed to apply image")
-										message = "Не удалось применить изображение"
+										message = imageApplyFailed
 									} finally {
 										applying = false
 									}
@@ -247,14 +257,18 @@ private fun EditorActionPill(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
+	val glowProgress = org.jellyfin.androidtv.ui.shared.rememberRadialFocusProgress(focused)
 	val shape = RoundedCornerShape(24.dp)
 	Box(
 		contentAlignment = Alignment.Center,
 		modifier = modifier
 			.height(38.dp)
 			.clip(shape)
+			.radialFocusGlow(glowProgress.value)
 			.background(if (selected) HomeTokens.accent.copy(alpha = 0.2f) else ObsidianTheme.chipBackground)
-			.border(2.dp, if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x26FFFFFF), shape)
+			.then(if (focused) Modifier.playerGlassTexture(animated = false) else Modifier)
+			.border(2.dp, if (focusProgress > 0f) HomeTokens.accent.copy(alpha = 0.8f * focusProgress) else Color(0x26FFFFFF), shape)
 			.onFocusChanged { focused = it.hasFocus }
 			.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
 			.padding(horizontal = 16.dp),
@@ -276,6 +290,7 @@ private fun RemoteImageCard(
 	onClick: () -> Unit,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val focusProgress = rememberKfinFocusProgress(focused)
 	val ratio = if (type == ImageType.PRIMARY) 2f / 3f else 16f / 9f
 	Column(
 		modifier = Modifier
@@ -291,11 +306,12 @@ private fun RemoteImageCard(
 			modifier = Modifier
 				.fillMaxWidth()
 				.aspectRatio(ratio)
+				.accentGlowOutside(if (focused) HomeTokens.accent else null, 0.6f * focusProgress, 12.dp)
 				.clip(RoundedCornerShape(12.dp))
 				.background(HomeTokens.surface)
 				.border(
-					if (focused) 2.dp else 1.dp,
-					if (focused) HomeTokens.accent.copy(alpha = 0.8f) else Color(0x44FFFFFF),
+					2.dp,
+					if (focusProgress > 0f) HomeTokens.accent.copy(alpha = 0.8f * focusProgress) else Color(0x44FFFFFF),
 					RoundedCornerShape(12.dp),
 				),
 		) {

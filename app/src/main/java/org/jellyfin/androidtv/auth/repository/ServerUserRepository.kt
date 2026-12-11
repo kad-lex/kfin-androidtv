@@ -9,6 +9,7 @@ import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.util.sdk.toPublicUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
@@ -53,6 +54,9 @@ class ServerUserRepositoryImpl(
 				api.userApi.getPublicUsers().content
 			}
 			users.mapNotNull(UserDto::toPublicUser)
+		} catch (err: TimeoutException) {
+			Timber.e(err, "Unable to retrieve public users: server timed out")
+			emptyList()
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to retrieve public users")
 

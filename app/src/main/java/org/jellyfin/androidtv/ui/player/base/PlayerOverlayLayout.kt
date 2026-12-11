@@ -54,14 +54,21 @@ fun PlayerOverlayLayout(
 	// KFIN: lets an in-window overlay (the option menus) consume Back before
 	// the panel hides
 	onBackOverride: (() -> Boolean)? = null,
+	interactionEnabled: Boolean = true,
 ) {
 	// KFIN: the key that woke the overlay up also has its KeyUp swallowed -
 	// otherwise the release landed on the focused button and e.g. paused
 	// the video right as the panel appeared
 	val swallowKeyUp = remember { mutableStateOf<Key?>(null) }
 	val surfaceFocusRequester = remember { FocusRequester() }
-	LaunchedEffect(visibilityState.visible) {
-		if (!visibilityState.visible) {
+	LaunchedEffect(visibilityState.visible, interactionEnabled) {
+		if (!visibilityState.visible && interactionEnabled) {
+			surfaceFocusRequester.requestFocus()
+		}
+	}
+	LaunchedEffect(interactionEnabled) {
+		if (interactionEnabled) {
+			delay(300)
 			surfaceFocusRequester.requestFocus()
 		}
 	}
@@ -72,6 +79,7 @@ fun PlayerOverlayLayout(
 		.focusRequester(surfaceFocusRequester)
 		.focusable()
 		.onPreviewKeyEvent {
+			if (!interactionEnabled) return@onPreviewKeyEvent false
 			if (it.type == KeyEventType.KeyUp && swallowKeyUp.value == it.key) {
 				swallowKeyUp.value = null
 				return@onPreviewKeyEvent true
@@ -94,8 +102,8 @@ fun PlayerOverlayLayout(
 				// whole player right after the panel hid
 				swallowKeyUp.value = Key.Back
 				true
-			} else if ((it.key == Key.DirectionCenter || it.key == Key.DirectionUp) && !visibilityState.visible) {
-				// KFIN: the panel wakes up on UP or OK while the video plays
+			} else if ((it.key == Key.DirectionCenter || it.key == Key.DirectionUp || it.key == Key.DirectionDown) && !visibilityState.visible) {
+				// KFIN: the panel wakes up on UP, DOWN or OK while the video plays
 				// fullscreen; the waking press is swallowed whole
 				swallowKeyUp.value = it.key
 				visibilityState.show()

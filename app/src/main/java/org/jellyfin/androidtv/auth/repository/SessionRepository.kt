@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_US
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
@@ -146,6 +147,10 @@ class SessionRepositoryImpl(
 				}
 				userRepository.setCurrentUser(user)
 				serverRepository.setCurrentServer(server)
+			} catch (err: TimeoutException) {
+				Timber.e(err, "Unable to authenticate: server timed out")
+				destroyCurrentSession()
+				return false
 			} catch (err: ApiClientException) {
 				Timber.e(err, "Unable to authenticate: bad response when getting user info")
 				destroyCurrentSession()

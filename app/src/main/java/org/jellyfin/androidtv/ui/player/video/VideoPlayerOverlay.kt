@@ -7,6 +7,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -23,7 +25,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
 import org.jellyfin.androidtv.ui.player.base.PlayerOverlayLayout
 import org.jellyfin.androidtv.ui.player.base.rememberPlayerOverlayVisibility
@@ -56,6 +63,10 @@ object KfinPlayerBack {
 	var handler: (() -> Boolean)? = null
 }
 
+object KfinPlayerInput {
+	var handler: ((android.view.KeyEvent) -> Boolean)? = null
+}
+
 object KfinNextUpState {
 	var dismissed by mutableStateOf(false)
 	var showFinal by mutableStateOf(false)
@@ -71,6 +82,7 @@ fun VideoPlayerOverlay(
 	// KFIN: an option menu open in the player window (rendered inline, NOT
 	// as a Popup - popup focus re-homing made the panel buttons jump)
 	var menuSpec by remember { mutableStateOf<KfinPlayerMenu?>(null) }
+	var renderedMenuSpec by remember { mutableStateOf<KfinPlayerMenu?>(null) }
 	val menuScope = androidx.compose.runtime.rememberCoroutineScope()
 	val closeMenu: () -> Unit = {
 		val spec = menuSpec
@@ -83,12 +95,40 @@ fun VideoPlayerOverlay(
 		}
 	}
 
-	// KFIN: while paused (or a menu is open) the controls stay on screen
-	val playState by playbackManager.state.playState.collectAsState()
-	val visibilityState = rememberPlayerOverlayVisibility(
-		pinned = playState == org.jellyfin.playback.core.model.PlayState.PAUSED || menuSpec != null,
-	)
+	// KFIN: option menus stay open; playback controls hide after five seconds, including while paused
+	val visibilityState = rememberPlayerOverlayVisibility(pinned = menuSpec != null)
 	var showPlaybackInfo by remember { mutableStateOf(false) }
+	var quickSeekVisible by remember { mutableStateOf(false) }
+	var quickSeekPosition by remember { mutableStateOf<kotlin.time.Duration?>(null) }
+	var quickSeekJob by remember { mutableStateOf<Job?>(null) }
+
+	fun finishQuickSeek() {
+		quickSeekJob?.cancel()
+		quickSeekJob = null
+		quickSeekPosition?.let(playbackManager.state::seek)
+		playbackManager.state.setScrubbing(false)
+		quickSeekPosition = null
+		quickSeekVisible = false
+	}
+
+	fun quickSeek(key: Key) {
+		val info = playbackManager.state.positionInfo
+		if (info.duration <= kotlin.time.Duration.ZERO) return
+		val current = quickSeekPosition ?: info.active
+		val amount = if (key == Key.DirectionRight) {
+			playbackManager.options.defaultFastForwardAmount()
+		} else {
+			-playbackManager.options.defaultRewindAmount()
+		}
+		playbackManager.state.setScrubbing(true)
+		quickSeekPosition = (current + amount).coerceIn(kotlin.time.Duration.ZERO, info.duration)
+		quickSeekVisible = true
+		quickSeekJob?.cancel()
+		quickSeekJob = menuScope.launch {
+			delay(1000)
+			finishQuickSeek()
+		}
+	}
 
 	// KFIN: register the back bridge for the fragment (see KfinPlayerBack).
 	// rememberUpdatedState - the visibility state object is recreated every
@@ -99,6 +139,10 @@ fun VideoPlayerOverlay(
 		KfinPlayerBack.handler = {
 			val visibility = currentVisibility.value
 			when {
+				quickSeekVisible -> {
+					finishQuickSeek()
+					true
+				}
 				showPlaybackInfo -> {
 					showPlaybackInfo = false
 					true
@@ -137,10 +181,49 @@ fun VideoPlayerOverlay(
 	val remaining = positionInfo.duration - positionInfo.active
 	val nextUpVisible = item?.type == org.jellyfin.sdk.model.api.BaseItemKind.EPISODE &&
 		KfinNextUpState.showFinal && !KfinNextUpState.dismissed
+	val nextUpActive = androidx.compose.runtime.rememberUpdatedState(nextUpVisible)
+	var activityWakeKey by remember { mutableStateOf<Int?>(null) }
+	androidx.compose.runtime.DisposableEffect(Unit) {
+		KfinPlayerInput.handler = { event ->
+			val visibility = currentVisibility.value
+			when {
+				event.action == android.view.KeyEvent.ACTION_UP && activityWakeKey == event.keyCode -> {
+					activityWakeKey = null
+					true
+				}
+				event.action == android.view.KeyEvent.ACTION_DOWN && !nextUpActive.value && !visibility.visible &&
+					event.keyCode in listOf(
+						android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+						android.view.KeyEvent.KEYCODE_DPAD_UP,
+						android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+						android.view.KeyEvent.KEYCODE_ENTER,
+					) -> {
+					activityWakeKey = event.keyCode
+					visibility.show()
+					true
+				}
+				else -> false
+			}
+		}
+		onDispose { KfinPlayerInput.handler = null }
+	}
 
 	var swallowedBackUp by remember { mutableStateOf(false) }
 	Box(
 		modifier = modifier.onPreviewKeyEvent { event ->
+			if (!nextUpVisible && !visibilityState.visible &&
+				(event.key == Key.DirectionLeft || event.key == Key.DirectionRight)
+			) {
+				if (event.type == KeyEventType.KeyDown) quickSeek(event.key)
+				return@onPreviewKeyEvent true
+			}
+			if (quickSeekVisible && (event.key == Key.DirectionUp || event.key == Key.DirectionDown)) {
+				if (event.type == KeyEventType.KeyDown) {
+					finishQuickSeek()
+					visibilityState.show()
+				}
+				return@onPreviewKeyEvent true
+			}
 			// KFIN: Back first closes an open option menu, then (handled by the
 			// overlay layout) the panel, and only then leaves the player; the
 			// KeyUp of a consumed Back press is swallowed as well - otherwise
@@ -173,6 +256,7 @@ fun VideoPlayerOverlay(
 	) {
 		PlayerOverlayLayout(
 			visibilityState = visibilityState,
+			interactionEnabled = !nextUpVisible,
 			// KFIN: no top header - the title lives inside the controls capsule,
 			// same as the leanback player panel
 			header = null,
@@ -192,13 +276,44 @@ fun VideoPlayerOverlay(
 			},
 		)
 
-		menuSpec?.let { spec ->
-			PlayerMenuContent(menu = spec, onClose = closeMenu)
+		AnimatedVisibility(
+			visible = quickSeekVisible,
+			modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 42.dp),
+			enter = fadeIn(),
+			exit = fadeOut(),
+		) {
+			org.jellyfin.androidtv.ui.base.Seekbar(
+				progress = quickSeekPosition ?: positionInfo.active,
+				duration = positionInfo.duration,
+				enabled = false,
+				colors = org.jellyfin.androidtv.ui.base.SeekbarDefaults.colors(
+					progressColor = androidx.compose.ui.graphics.Color(0xFF8B5CF6),
+				),
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 96.dp)
+					.height(4.dp),
+			)
+		}
+
+		if (menuSpec != null) renderedMenuSpec = menuSpec
+		AnimatedVisibility(
+			visible = menuSpec != null,
+			enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
+			exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(220)),
+		) {
+			renderedMenuSpec?.let { spec ->
+				PlayerMenuContent(menu = spec, onClose = closeMenu)
+			}
 		}
 
 		// KFIN: playback info in the common menu style - a capsule above the
 		// panel, screen-centered (same placement as the option menus)
-		if (showPlaybackInfo) {
+		AnimatedVisibility(
+			visible = showPlaybackInfo,
+			enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(220)),
+			exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(220)),
+		) {
 			Box(
 				modifier = Modifier.fillMaxSize(),
 				contentAlignment = Alignment.BottomCenter,
@@ -215,12 +330,19 @@ fun VideoPlayerOverlay(
 			androidx.compose.runtime.LaunchedEffect(nextUpVisible, item.id) {
 				val seriesId = item.seriesId
 				if (nextUpVisible && seriesId != null) {
-					val adjacent = api.tvShowsApi.getEpisodes(
-						seriesId = seriesId,
-						adjacentTo = item.id,
-						isMissing = false,
-						limit = 3,
-					).content.items
+					val adjacent = runCatching {
+						withContext(NonCancellable + Dispatchers.IO) {
+							api.tvShowsApi.getEpisodes(
+								seriesId = seriesId,
+								adjacentTo = item.id,
+								isMissing = false,
+								limit = 3,
+							).content.items
+						}
+					}.getOrElse { error ->
+						timber.log.Timber.w(error, "Unable to load next episode")
+						emptyList()
+					}
 					val currentIndex = adjacent.indexOfFirst { it.id == item.id }
 					nextEpisode = adjacent.getOrNull(currentIndex + 1)
 				}

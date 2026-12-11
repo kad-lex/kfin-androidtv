@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.home.compose.HomeTokens
 import org.jellyfin.androidtv.ui.home.compose.ObsidianTheme
+import java.util.Locale
 
 @Composable
 fun KfinSearchKeyboard(
@@ -40,7 +41,8 @@ fun KfinSearchKeyboard(
 	onBackspace: () -> Unit,
 	onSubmit: () -> Unit,
 ) {
-	var english by remember { mutableStateOf(false) }
+	val hasRussian = remember { Locale.getDefault().language == "ru" }
+	var english by remember { mutableStateOf(!hasRussian) }
 	val firstKey = remember { FocusRequester() }
 	LaunchedEffect(Unit) {
 		kotlinx.coroutines.delay(350)
@@ -73,10 +75,12 @@ fun KfinSearchKeyboard(
 			Spacer(Modifier.height(5.dp))
 		}
 		Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-			SearchKey(text = if (english) "RU" else "EN", width = 58.dp, onClick = { english = !english })
-			SearchKey(text = "Пробел", width = 150.dp, onClick = { onText(" ") })
+			if (hasRussian) {
+				SearchKey(text = if (english) "RU" else "EN", width = 58.dp, onClick = { english = !english })
+			}
+			SearchKey(text = if (english) "Space" else "Пробел", width = 150.dp, onClick = { onText(" ") })
 			SearchKey(text = "⌫", width = 58.dp, onClick = onBackspace)
-			SearchKey(text = "Найти", width = 100.dp, onClick = onSubmit)
+			SearchKey(text = if (english) "Search" else "Найти", width = 100.dp, onClick = onSubmit)
 		}
 	}
 }

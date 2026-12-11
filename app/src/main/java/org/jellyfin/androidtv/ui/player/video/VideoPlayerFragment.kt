@@ -6,7 +6,10 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import org.jellyfin.androidtv.ui.base.BaseScreen
@@ -77,7 +80,9 @@ class VideoPlayerFragment : Fragment() {
 				) {
 					completionReportedFor = completedEpisodeId
 					try {
-						api.playStateApi.markPlayedItem(completedEpisodeId)
+						withContext(NonCancellable + Dispatchers.IO) {
+							api.playStateApi.markPlayedItem(completedEpisodeId)
+						}
 					} catch (e: Exception) {
 						Timber.w(e, "Failed to mark completed episode as played")
 					}

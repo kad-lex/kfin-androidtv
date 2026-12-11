@@ -385,6 +385,16 @@ fun KfinLibraryScreen(folder: BaseItemDto, resumeTick: Int = 0) {
 				)
 		)
 
+		if (recent.isNotEmpty()) {
+			Text(
+				text = stringResource(R.string.kfin_library_recent).uppercase(),
+				color = HomeTokens.textSecondary.copy(alpha = 0.8f),
+				fontSize = 48.sp,
+				fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+				modifier = Modifier.padding(start = HomeTokens.contentEdge, top = 45.dp),
+			)
+		}
+
 		// KFIN: one scroll container - the recent row is a full-span grid item
 		// and scrolls away together with the grid
 		LazyVerticalGrid(
@@ -542,24 +552,6 @@ private fun LibraryCard(
 	val scale by animateFloatAsState(if (focused) 1.05f else 1f, tween(180), label = "libCardScale")
 	val lift by animateFloatAsState(if (focused) -4f else 0f, tween(180), label = "libCardLift")
 	val glowAlpha = rememberKfinFocusProgress(focused)
-	// KFIN: breathing glow - a continuous sine wave driven per frame (no
-	// tween segments, so no visible transition steps); runs ONLY on the
-	// focused card
-	val breath = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-	LaunchedEffect(focused) {
-		if (focused) {
-			val periodNs = 3_600_000_000f
-			while (true) {
-				androidx.compose.runtime.withFrameNanos { now ->
-					val phase = (now % periodNs.toLong()) / periodNs
-					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
-				}
-				kotlinx.coroutines.delay(33)
-			}
-		} else {
-			breath.floatValue = 1f
-		}
-	}
 
 	val context = LocalContext.current
 	var accent by remember(item.posterUrl) { mutableStateOf<Color?>(null) }
@@ -591,7 +583,7 @@ private fun LibraryCard(
 					scaleY = scale
 					translationY = lift
 				}
-				.accentGlow(accent, glowAlpha * breath.floatValue)
+				.accentGlow(accent, glowAlpha)
 				.shadow(6.dp, RoundedCornerShape(HomeTokens.cardRadius))
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
 				.background(HomeTokens.surface),
@@ -622,13 +614,13 @@ private fun LibraryCard(
 					.align(Alignment.TopEnd)
 					.padding(5.dp)
 					.clip(RoundedCornerShape(6.dp))
-					// KFIN: badges are purple with white text
-					.background(HomeTokens.accent)
+					.background(HomeTokens.accent.copy(alpha = 0.50f))
+					.playerGlassTexture(animated = false)
 					.padding(horizontal = 5.dp, vertical = 2.dp),
 			) {
 				Text(
 					text = badgeText,
-					color = Color.White,
+					color = Color.White.copy(alpha = 0.78f),
 					fontSize = 9.sp,
 					fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
 				)

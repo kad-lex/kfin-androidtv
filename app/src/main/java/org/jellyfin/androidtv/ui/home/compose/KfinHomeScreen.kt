@@ -320,6 +320,16 @@ fun KfinHomeScreen() {
 				)
 		)
 
+		if (continueItems.isNotEmpty()) {
+			Text(
+				text = stringResource(R.string.kfin_continue_label),
+				color = HomeTokens.textSecondary.copy(alpha = 0.8f),
+				fontSize = 48.sp,
+				fontWeight = FontWeight.Bold,
+				modifier = Modifier.padding(start = HomeTokens.contentEdge, top = 300.dp),
+			)
+		}
+
 		Column(modifier = Modifier.fillMaxSize()) {
 			Spacer(Modifier.weight(1f))
 			// KFIN: focused card info - caps title, meta, overview, progress
@@ -336,14 +346,16 @@ fun KfinHomeScreen() {
 					items = continueItems,
 					// KFIN: long press opens the Compose media card; episodes open their series
 					onDetails = { dialogStack = listOf(it.baseItem.seriesId ?: it.id) },
-					// KFIN: a click starts playback right away (resuming from the
-					// saved position) - fewer clicks to the content
 					onOpen = { item ->
-						playbackLauncher.launch(
-							context = context,
-							items = listOf(item.baseItem),
-							position = (item.positionTicks / 10_000L).toInt().takeIf { it > 0 },
-						)
+						if (item.positionTicks > 0) {
+							playbackLauncher.launch(
+								context = context,
+								items = listOf(item.baseItem),
+								position = (item.positionTicks / 10_000L).toInt(),
+							)
+						} else {
+							dialogStack = listOf(item.baseItem.seriesId ?: item.id)
+						}
 					},
 					rowFocusRequester = rowFocusRequester,
 					onItemFocus = { focusedItem = it },
@@ -618,24 +630,6 @@ private fun HomeContinueCard(
 	val scale by animateFloatAsState(if (focused) 1.05f else 1f, tween(180), label = "cardScale")
 	val lift by animateFloatAsState(if (focused) -4f else 0f, tween(180), label = "cardLift")
 	val glowAlpha = rememberKfinFocusProgress(focused)
-	// KFIN: breathing glow - a continuous sine wave driven per frame (no
-	// tween segments, so no visible transition steps); runs ONLY on the
-	// focused card
-	val breath = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-	LaunchedEffect(focused) {
-		if (focused) {
-			val periodNs = 3_600_000_000f
-			while (true) {
-				androidx.compose.runtime.withFrameNanos { now ->
-					val phase = (now % periodNs.toLong()) / periodNs
-					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
-				}
-				kotlinx.coroutines.delay(33)
-			}
-		} else {
-			breath.floatValue = 1f
-		}
-	}
 
 	// KFIN: the glow color comes from the card's own poster
 	val context = LocalContext.current
@@ -667,7 +661,7 @@ private fun HomeContinueCard(
 			modifier = Modifier
 				.width(110.dp)
 				.height(165.dp)
-				.accentGlow(accent, glowAlpha * breath.floatValue)
+				.accentGlow(accent, glowAlpha)
 				.shadow(6.dp, RoundedCornerShape(HomeTokens.cardRadius))
 				.clip(RoundedCornerShape(HomeTokens.cardRadius))
 				.background(HomeTokens.surface)
@@ -741,25 +735,7 @@ fun rememberKfinFocusProgress(active: Boolean): Float = androidx.compose.animati
 	label = "kfinFocusCrossfade",
 ).value
 
-@Composable
-fun rememberKfinGlowAlpha(active: Boolean): Float {
-	val breath = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-	LaunchedEffect(active) {
-		if (active) {
-			val periodNs = 3_600_000_000f
-			while (true) {
-				androidx.compose.runtime.withFrameNanos { now ->
-					val phase = (now % periodNs.toLong()) / periodNs
-					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
-				}
-				kotlinx.coroutines.delay(33)
-			}
-		} else {
-			breath.floatValue = 1f
-		}
-	}
-	return breath.floatValue
-}
+fun rememberKfinGlowAlpha(@Suppress("UNUSED_PARAMETER") active: Boolean): Float = 1f
 
 fun Modifier.accentGlowOutside(color: Color?, alpha: Float, cornerRadius: androidx.compose.ui.unit.Dp, maxSpread: androidx.compose.ui.unit.Dp = 14.dp): Modifier = this.drawBehind {
 	if (color == null || alpha <= 0f) return@drawBehind

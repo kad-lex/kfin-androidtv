@@ -53,6 +53,7 @@ import org.jellyfin.androidtv.ui.shared.toolbar.ContentPrimaryAction
 import org.jellyfin.androidtv.ui.shared.toolbar.ProfileClockCapsule
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
+import org.jellyfin.androidtv.ui.player.video.KfinPlayerInput
 import org.jellyfin.androidtv.ui.player.video.VideoPlayerFragment
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
@@ -197,6 +198,7 @@ class MainActivity : FragmentActivity() {
 	// Forward key events to fragments
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (KfinPlayerInput.handler?.invoke(event) == true) return true
 		if (event.action == KeyEvent.ACTION_DOWN && HomeFocusCoordinator.isRowsFocused) {
 			when (event.keyCode) {
 				KeyEvent.KEYCODE_DPAD_UP -> if (HomeFocusCoordinator.moveUp()) return true

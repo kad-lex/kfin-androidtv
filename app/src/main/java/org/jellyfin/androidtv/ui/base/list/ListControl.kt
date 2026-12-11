@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,13 +27,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import org.jellyfin.androidtv.ui.player.video.playerGlassTexture
+import org.jellyfin.androidtv.ui.shared.radialFocusGlow
+import org.jellyfin.androidtv.ui.shared.rememberRadialFocusProgress
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
 import org.jellyfin.androidtv.ui.home.compose.ObsidianTheme
-import org.jellyfin.androidtv.ui.home.compose.accentGlowOutside
 
 object ListControlDefaults {
 	@ReadOnlyComposable
@@ -80,29 +79,17 @@ fun ListControl(
 		else -> colors.containerColor
 	}
 	val controlShape = LocalShapes.current.large
-	val breath = remember { mutableFloatStateOf(1f) }
-	LaunchedEffect(active) {
-		if (active) {
-			val periodNs = 3_600_000_000f
-			while (true) {
-				withFrameNanos { now ->
-					val phase = (now % periodNs.toLong()) / periodNs
-					breath.floatValue = 0.78f + 0.22f * kotlin.math.sin(phase * 2f * Math.PI.toFloat()).toFloat()
-				}
-				kotlinx.coroutines.delay(33)
-			}
-		} else {
-			breath.floatValue = 1f
-		}
-	}
+	val glowProgress = rememberRadialFocusProgress(active)
 
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
 			// KFIN: item height matches the watch button
 			.padding(vertical = 6.dp)
-			.accentGlowOutside(if (active) Color(0xFF8B5CF6) else null, breath.floatValue * 0.8f * focusProgress, 16.dp)
+			.clip(controlShape)
+			.radialFocusGlow(glowProgress.value)
 			.background(backgroundColor, controlShape)
+			.then(if (active) Modifier.playerGlassTexture(animated = false) else Modifier)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {
 		// KFIN: selection is a 2dp purple outline (same as the home strip)

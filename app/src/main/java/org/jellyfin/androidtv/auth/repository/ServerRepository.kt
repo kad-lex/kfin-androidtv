@@ -21,6 +21,7 @@ import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidContentException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.brandingApi
 import org.jellyfin.sdk.api.client.extensions.systemApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
@@ -184,6 +185,9 @@ class ServerRepositoryImpl(
 				?.let { version -> version < ServerRepository.minimumServerVersion } == true
 
 			updateServerInternal(id, server, forceUpdate)
+		} catch (err: TimeoutException) {
+			Timber.e(err, "Unable to update server: connection timed out")
+			null
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to update server")
 			null
@@ -198,6 +202,9 @@ class ServerRepositoryImpl(
 
 		return try {
 			updateServerInternal(server.id, serverInfo, force) != null
+		} catch (err: TimeoutException) {
+			Timber.e(err, "Unable to update server: connection timed out")
+			false
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to update server")
 

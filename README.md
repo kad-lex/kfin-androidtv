@@ -138,14 +138,16 @@ Download the APK from [Releases](https://github.com/kad-lex/kfin-androidtv/relea
 
 ## Current pre-release
 
-### v0.2.0-rc.49
+### v0.2.0-rc.57
 
 - Updated Compose/Obsidian interface across home, libraries, media cards, search and the player.
 - Online image editor with language filtering.
 - Built-in TV keyboard and a refreshed home layout.
+- English localization for interface labels when the system language is English.
 - Fixed Direct Play, resume position and next-episode transitions.
-- Fixed watched reporting, next-episode selection and series audio/subtitle persistence.
-- Improved remote navigation, focus handling and menu styling.
+- Fixed server-unavailable and player watched-reporting crashes.
+- Fixed Next Up loading, playback controls focus and remote navigation after episode changes.
+- Improved menu styling, focus animations and smooth episode/grid scrolling.
 
 ## Building
 

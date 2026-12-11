@@ -3,6 +3,11 @@ package org.jellyfin.androidtv.ui.settings.screen.about
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -14,8 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.CircularProgressIndicator
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
@@ -25,6 +34,8 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.ui.settings.util.copyAction
+import org.jellyfin.androidtv.util.AppUpdater
+import timber.log.Timber
 
 @Composable
 fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
@@ -55,21 +66,51 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 			)
 		}
 
-		// KFIN: open the GitHub releases page to check for app updates
 		item {
 			val context = LocalContext.current
+			val scope = rememberCoroutineScope()
+			var working by remember { mutableStateOf(false) }
+			var status by remember { mutableStateOf<String?>(null) }
 			ListButton(
 				headingContent = { Text(stringResource(R.string.kfin_update_link)) },
-				captionContent = { Text("github.com/kad-lex/kfin-androidtv/releases") },
+				captionContent = { Text(status ?: stringResource(R.string.kfin_update_caption)) },
+				leadingContent = {
+					if (working) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+					else Icon(painterResource(R.drawable.ic_upload), contentDescription = null)
+				},
+				enabled = !working,
 				onClick = {
-					val intent = android.content.Intent(
-						android.content.Intent.ACTION_VIEW,
-						android.net.Uri.parse("https://github.com/kad-lex/kfin-androidtv/releases")
-					)
-					try {
-						context.startActivity(intent)
-					} catch (e: android.content.ActivityNotFoundException) {
-						org.jellyfin.androidtv.util.Utils.showToast(context, context.getString(R.string.kfin_update_no_browser))
+					scope.launch {
+						working = true
+						status = context.getString(R.string.kfin_update_checking)
+						try {
+							val release = withContext(Dispatchers.IO) { AppUpdater.findLatestRelease() }
+							if (AppUpdater.isCurrentVersion(release)) {
+								status = context.getString(R.string.kfin_update_none)
+							} else {
+								val apk = withContext(Dispatchers.IO) {
+									AppUpdater.download(context, release) { progress ->
+										scope.launch {
+											status = if (progress == null) {
+												context.getString(R.string.kfin_update_downloading)
+											} else {
+												context.getString(R.string.kfin_update_downloading_percent, progress)
+											}
+										}
+									}
+								}
+								val installing = AppUpdater.install(context, apk)
+								status = context.getString(
+									if (installing) R.string.kfin_update_installing
+									else R.string.kfin_update_allow_install
+								)
+							}
+						} catch (error: Exception) {
+							Timber.e(error, "KFIN update failed")
+							status = context.getString(R.string.kfin_update_failed)
+						} finally {
+							working = false
+						}
 					}
 				},
 				modifier = Modifier.focusKey("kfin_update")
